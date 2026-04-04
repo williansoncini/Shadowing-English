@@ -10,27 +10,22 @@ import {
 import { LANGUAGES } from "../../types";
 import WordPopover from "../WordPopover/WordPopover";
 
-const GHOST_COUNT = 2; // how many segments to show as context above/below
+const BATCH_SIZE = 20;
 
 interface Props {
   documentId: string;
   displayCount: number;
   targetLanguage: string;
+  segmentPause: number;
 }
-
 
 /** A single display token. Each token = one word in the original text,
  *  but may share a phrase (groupIndex) with adjacent tokens (phrasal verb). */
 type FlatWord = {
-  /** The single word as it appears in original_text (for timing/display) */
   word: string;
-  /** The full phrase this word belongs to, e.g. "looking for" (sent to TTS on click) */
   phrase: string;
-  /** Translation of the whole phrase */
   translation: string;
-  /** Index of the phrase group this word belongs to */
   groupIndex: number;
-  /** True only for the last word in the group (show translation label here) */
   isLastInGroup: boolean;
 };
 
@@ -40,20 +35,16 @@ type ParseResult =
 
 /** Try to extract and parse a JSON array from a string that may be wrapped in markdown or extra text. */
 function tryParseJsonArray(raw: string): [string, string][] | null {
-  // Strip markdown code block markers
   let cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
 
-  // Try direct parse
   try {
     let parsed = JSON.parse(cleaned);
-    // Handle double-encoded strings
     if (typeof parsed === "string") parsed = JSON.parse(parsed);
     if (Array.isArray(parsed) && parsed.length > 0 && Array.isArray(parsed[0])) {
       return parsed;
     }
   } catch {}
 
-  // Try extracting the outermost [...] via regex
   const m = cleaned.match(/\[\s*\[.*\]\s*\]/s);
   if (m) {
     try {
@@ -72,7 +63,6 @@ function parseWordPairs(originalText: string, translatedText: string | undefined
   const engWords = originalText.split(/\s+/).filter(Boolean);
 
   if (!translatedText) {
-    // No translation yet — each word is its own group, placeholder translation
     const flatWords: FlatWord[] = engWords.map((w, i) => ({
       word: w,
       phrase: w,
@@ -85,11 +75,8 @@ function parseWordPairs(originalText: string, translatedText: string | undefined
 
   const parsed = tryParseJsonArray(translatedText);
   if (parsed) {
-    // Build FlatWord list from pairs, expanding multi-word EN phrases
     const flatWords: FlatWord[] = [];
     let groupIndex = 0;
-    // Track which original words we've consumed to detect alignment issues
-    let originalWordsCursor = 0;
 
     for (const [enPhrase, translation] of parsed) {
       const phraseWords = (enPhrase || "").split(/\s+/).filter(Boolean);
@@ -103,18 +90,15 @@ function parseWordPairs(originalText: string, translatedText: string | undefined
           groupIndex,
           isLastInGroup: wi === phraseWords.length - 1,
         });
-        originalWordsCursor++;
       }
       groupIndex++;
     }
 
-    // Safety check: if word count is a wild mismatch, fall back to 1:1 no-translation sentence mode
     const diff = Math.abs(flatWords.length - engWords.length);
     if (diff > Math.max(3, engWords.length * 0.3)) {
       return { mode: "sentence", words: engWords, sentenceTranslation: translatedText };
     }
 
-    // If there are extra original words not covered (truncated pairs), append them ungrouped
     if (flatWords.length < engWords.length) {
       for (let i = flatWords.length; i < engWords.length; i++) {
         flatWords.push({
@@ -130,7 +114,6 @@ function parseWordPairs(originalText: string, translatedText: string | undefined
     return { mode: "words", flatWords };
   }
 
-  // Fallback: show English words clickable, full translation as sentence below
   return { mode: "sentence", words: engWords, sentenceTranslation: translatedText };
 }
 
@@ -147,32 +130,44 @@ function buildWordTimings(words: string[], duration: number) {
   });
 }
 
-export default function Training({ documentId, displayCount, targetLanguage }: Props) {
+export default function Training({ documentId, segmentPause }: Props) {
   const [segments, setSegments] = useState<Segment[]>([]);
-  const [prevSegments, setPrevSegments] = useState<Segment[]>([]);
-  const [nextSegments, setNextSegments] = useState<Segment[]>([]);
   const [total, setTotal] = useState(0);
-  const [offset, setOffset] = useState(0);
-  const [language, setLanguage] = useState(targetLanguage);
+  const [loadCursor, setLoadCursor] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [language, setLanguage] = useState("pt-BR");
   const [playing, setPlaying] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [activeWordIndex, setActiveWordIndex] = useState(-1);
   const [loading, setLoading] = useState(true);
-  const [isAnimating, setIsAnimating] = useState(false);
   const [resumeIndex, setResumeIndex] = useState(0);
   const [error, setError] = useState("");
   const [popover, setPopover] = useState<{ word: string; x: number; y: number } | null>(null);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef(false);
   const timerRef = useRef<number | null>(null);
   const segmentRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const ttsCacheRef = useRef<Map<string, string>>(new Map());
-  const reelRef = useRef<HTMLDivElement | null>(null);
-  const currentSectionRef = useRef<HTMLDivElement | null>(null);
-  // Always points to the latest playAll — used to restart playback after auto-advance
-  const playAllRef = useRef<() => void>(() => {});
-  // Prevents language effect from triggering an extra load before session restores
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Mirrors of state for use inside async closures without stale captures
+  const segmentsRef = useRef<Segment[]>([]);
+  const loadCursorRef = useRef(0);
+  const totalRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const languageRef = useRef("pt-BR");
+  const resumeIndexRef = useRef(0);
+
+  useEffect(() => { segmentsRef.current = segments; }, [segments]);
+  useEffect(() => { loadCursorRef.current = loadCursor; }, [loadCursor]);
+  useEffect(() => { totalRef.current = total; }, [total]);
+  useEffect(() => { loadingMoreRef.current = loadingMore; }, [loadingMore]);
+  useEffect(() => { resumeIndexRef.current = resumeIndex; }, [resumeIndex]);
+
   const sessionLoadedRef = useRef(false);
+
+  // ───── helpers ─────────────────────────────────────────────────────────────
 
   const clearTimer = () => {
     if (timerRef.current !== null) {
@@ -186,97 +181,157 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
     ttsCacheRef.current.clear();
   };
 
-  /** Prefetch TTS for a segment by index (fire-and-forget, keyed by stable segment ID) */
   const prefetchTts = (segs: Segment[], index: number) => {
     if (index >= segs.length) return;
     const seg = segs[index];
-    if (ttsCacheRef.current.has(seg.id)) return;
+    const key = String(seg.id);
+    if (ttsCacheRef.current.has(key)) return;
     textToSpeech(seg.original_text)
       .then((blob) => {
-        if (!ttsCacheRef.current.has(seg.id)) {
-          ttsCacheRef.current.set(seg.id, URL.createObjectURL(blob));
+        if (!ttsCacheRef.current.has(key)) {
+          ttsCacheRef.current.set(key, URL.createObjectURL(blob));
         }
       })
       .catch(() => {});
   };
 
-  const loadSegments = useCallback(
-    async (off: number) => {
-      setLoading(true);
-      try {
-        // Fetch current page + ghost context pages in parallel
-        const prevOff = Math.max(0, off - displayCount);
-        const [data, prevData, nextData] = await Promise.all([
-          getSegments(documentId, off, displayCount, language),
-          off > 0
-            ? getSegments(documentId, prevOff, displayCount, language).then((d) => {
-                // Only show last GHOST_COUNT segments from prev page
-                const all = d.segments;
-                return { segments: all.slice(Math.max(0, all.length - GHOST_COUNT)) };
-              })
-            : Promise.resolve({ segments: [] }),
-          getSegments(documentId, off + displayCount, GHOST_COUNT, language).catch(() => ({ segments: [] })),
-        ]);
+  const saveProgress = async (idx: number) => {
+    const pos = segmentsRef.current[idx]?.position ?? 0;
+    try { await updateTrainingSession(documentId, pos); } catch {}
+  };
 
-        setSegments(data.segments);
-        setTotal(data.total);
-        setOffset(off);
-        setPrevSegments(prevData.segments);
-        setNextSegments(data.total > off + displayCount ? nextData.segments : []);
-        setLoading(false);
+  /** Translate any segments in segs that don't yet have a translation for lang. */
+  const batchTranslateNew = (segs: Segment[], lang: string) => {
+    const untranslatedIds = segs
+      .filter((seg) => !seg.translations.some((t) => t.language_code === lang))
+      .map((seg) => seg.id);
+    if (untranslatedIds.length === 0) return;
 
-        // Eagerly prefetch TTS for first 2 segments in parallel
-        prefetchTts(data.segments, 0);
-        prefetchTts(data.segments, 1);
+    // API allows max 50 per request — chunk if needed
+    const chunks: number[][] = [];
+    for (let i = 0; i < untranslatedIds.length; i += 50) {
+      chunks.push(untranslatedIds.slice(i, i + 50));
+    }
 
-        // Batch translate untranslated segments (non-blocking)
-        const allSegs = [...prevData.segments, ...data.segments, ...nextData.segments];
-        const untranslatedIds = allSegs
-          .filter((seg) => !seg.translations.some((t) => t.language_code === language))
-          .map((seg) => seg.id);
-        if (untranslatedIds.length > 0) {
-          translateBatch(untranslatedIds, language)
-            .then((results) => {
-              const applyTranslations = (prev: Segment[]): Segment[] =>
-                prev.map((s) => {
-                  const tr = results.find((r) => r.segment_id === s.id);
-                  if (!tr) return s;
-                  return {
-                    ...s,
-                    translations: [
-                      ...s.translations,
-                      { id: 0, language_code: tr.language_code, translated_text: tr.translated_text },
-                    ],
-                  };
-                });
-              setSegments(applyTranslations);
-              setPrevSegments(applyTranslations);
-              setNextSegments(applyTranslations);
+    chunks.forEach((chunk) => {
+      translateBatch(chunk, lang)
+        .then((results) => {
+          setSegments((prev) =>
+            prev.map((s) => {
+              const tr = results.find((r) => r.segment_id === s.id);
+              if (!tr) return s;
+              if (s.translations.some((t) => t.language_code === tr.language_code)) return s;
+              return {
+                ...s,
+                translations: [
+                  ...s.translations,
+                  { id: 0, language_code: tr.language_code, translated_text: tr.translated_text },
+                ],
+              };
             })
-            .catch(() => {});
-        }
-      } catch {
+          );
+        })
+        .catch(() => {});
+    });
+  };
+
+  // ───── load logic ───────────────────────────────────────────────────────────
+
+  const loadMore = useCallback(async (): Promise<void> => {
+    const cursor = loadCursorRef.current;
+    const tot = totalRef.current;
+    const lang = languageRef.current;
+    if (cursor >= tot || loadingMoreRef.current) return;
+
+    setLoadingMore(true);
+    loadingMoreRef.current = true;
+    try {
+      const data = await getSegments(documentId, cursor, BATCH_SIZE, lang);
+      const newSegs = data.segments;
+      const existingIds = new Set(segmentsRef.current.map((s) => s.id));
+      const unique = newSegs.filter((s) => !existingIds.has(s.id));
+
+      const merged = [...segmentsRef.current, ...unique];
+      segmentsRef.current = merged;
+      setSegments(merged);
+
+      const newCursor = cursor + newSegs.length;
+      loadCursorRef.current = newCursor;
+      setLoadCursor(newCursor);
+
+      batchTranslateNew(unique, lang);
+    } finally {
+      setLoadingMore(false);
+      loadingMoreRef.current = false;
+    }
+  }, [documentId]);
+
+  const loadMoreRef = useRef(loadMore);
+  useEffect(() => { loadMoreRef.current = loadMore; }, [loadMore]);
+
+  const loadInitial = useCallback(
+    async (sessionPos: number, lang: string) => {
+      setLoading(true);
+      clearTtsCache();
+      segmentRefs.current.clear();
+      const startOffset = Math.max(0, sessionPos - 3);
+      try {
+        const data = await getSegments(documentId, startOffset, BATCH_SIZE, lang);
+        const segs = data.segments;
+        segmentsRef.current = segs;
+        setSegments(segs);
+        setTotal(data.total);
+        totalRef.current = data.total;
+        const newCursor = startOffset + segs.length;
+        loadCursorRef.current = newCursor;
+        setLoadCursor(newCursor);
+
+        const resumeIdx = Math.max(0, Math.min(sessionPos - startOffset, segs.length - 1));
+        resumeIndexRef.current = resumeIdx;
+        setResumeIndex(resumeIdx);
+
+        batchTranslateNew(segs, lang);
+        prefetchTts(segs, resumeIdx);
+        prefetchTts(segs, resumeIdx + 1);
+      } finally {
         setLoading(false);
       }
     },
-    [documentId, displayCount, language]
+    [documentId]
   );
 
+  // Initial load — restore from training session
   useEffect(() => {
     getTrainingSession(documentId).then((session) => {
-      const pos = session.last_segment_position;
-      const startOffset = Math.floor(pos / displayCount) * displayCount;
-      const startResumeIdx = Math.max(0, pos - startOffset);
-      setResumeIndex(startResumeIdx);
+      const lang = languageRef.current;
       sessionLoadedRef.current = true;
-      loadSegments(startOffset);
+      loadInitial(session.last_segment_position, lang);
     });
-  }, [documentId, displayCount]);
+  }, [documentId, loadInitial]);
 
+  // Language change — reload from current resume position with new language
   useEffect(() => {
     if (!sessionLoadedRef.current) return;
-    loadSegments(offset);
-  }, [language]);
+    languageRef.current = language;
+    const currentPos = segmentsRef.current[resumeIndexRef.current]?.position ?? 0;
+    setSegments([]);
+    segmentsRef.current = [];
+    loadInitial(currentPos, language);
+  }, [language, loadInitial]);
+
+  // IntersectionObserver — trigger load more when sentinel div becomes visible
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) loadMoreRef.current();
+      },
+      { rootMargin: "300px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [loading]); // re-attach after initial load renders the sentinel
 
   useEffect(() => {
     return () => {
@@ -285,9 +340,7 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
     };
   }, []);
 
-  const saveProgress = async (pageOffset: number, resumeIdx = 0) => {
-    try { await updateTrainingSession(documentId, pageOffset + resumeIdx); } catch {}
-  };
+  // ───── playback ─────────────────────────────────────────────────────────────
 
   const stopPlayback = () => {
     const savedIdx = activeIndex >= 0 ? activeIndex : resumeIndex;
@@ -301,65 +354,17 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
     setActiveIndex(-1);
     setActiveWordIndex(-1);
     setResumeIndex(savedIdx);
-    saveProgress(offset, savedIdx);
+    resumeIndexRef.current = savedIdx;
+    saveProgress(savedIdx);
   };
 
-  const animateAndNavigate = useCallback(
-    async (direction: "next" | "prev", newOff: number, andPlay = false) => {
-      if (isAnimating) return;
-      if (playing) stopPlayback();
-      setIsAnimating(true);
-
-      const reel = reelRef.current;
-      const current = currentSectionRef.current;
-      if (reel && current) {
-        const currentHeight = current.offsetHeight;
-        const slideBy = direction === "next" ? -currentHeight : currentHeight;
-        reel.style.transition = "transform 480ms cubic-bezier(0.4, 0, 0.2, 1)";
-        reel.style.transform = `translateY(${slideBy}px)`;
-        await new Promise((r) => setTimeout(r, 480));
-        // Snap back instantly before swapping content
-        reel.style.transition = "none";
-        reel.style.transform = "translateY(0)";
-      }
-
-      await loadSegments(newOff);
-      setResumeIndex(0);
-      saveProgress(newOff, 0);
-
-      // Re-enable transition after DOM settles, then optionally restart playback
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (reelRef.current) {
-            reelRef.current.style.transition = "transform 480ms cubic-bezier(0.4, 0, 0.2, 1)";
-          }
-          setIsAnimating(false);
-          if (andPlay && !abortRef.current) {
-            // playAllRef.current always points to the latest playAll with fresh segments
-            playAllRef.current();
-          }
-        });
-      });
-    },
-    [isAnimating, playing, loadSegments]
-  );
-
-  const goNext = useCallback(() => {
-    const next = offset + displayCount;
-    if (next < total) animateAndNavigate("next", next);
-  }, [offset, displayCount, total, animateAndNavigate]);
-
-  const goPrev = useCallback(() => {
-    const prev = Math.max(0, offset - displayCount);
-    if (offset > 0) animateAndNavigate("prev", prev);
-  }, [offset, displayCount, animateAndNavigate]);
-
   const getTtsUrl = async (seg: Segment): Promise<string> => {
-    const cached = ttsCacheRef.current.get(seg.id);
+    const key = String(seg.id);
+    const cached = ttsCacheRef.current.get(key);
     if (cached) return cached;
     const blob = await textToSpeech(seg.original_text);
     const url = URL.createObjectURL(blob);
-    ttsCacheRef.current.set(seg.id, url);
+    ttsCacheRef.current.set(key, url);
     return url;
   };
 
@@ -370,30 +375,40 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
     setError("");
     abortRef.current = false;
 
-    for (let i = resumeIndex; i < segments.length; i++) {
+    let i = resumeIndexRef.current;
+
+    while (true) {
+      // If we've run out of loaded segments, try to load more
+      if (i >= segmentsRef.current.length) {
+        if (loadCursorRef.current < totalRef.current) {
+          await loadMoreRef.current();
+          if (i >= segmentsRef.current.length) break; // nothing new after load
+        } else {
+          break; // end of document
+        }
+      }
+
       if (abortRef.current) break;
+
+      const seg = segmentsRef.current[i];
       setActiveIndex(i);
       setActiveWordIndex(-1);
-      setResumeIndex(i); // track live position so Stop saves progress correctly
+      setResumeIndex(i);
+      resumeIndexRef.current = i;
 
       const el = segmentRefs.current.get(i);
       if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
 
-      try {
-        const url = await getTtsUrl(segments[i]);
-        if (abortRef.current) break;
+      // Pre-fetch the next segment
+      prefetchTts(segmentsRef.current, i + 1);
 
-        // Prefetch next segment within this page
-        prefetchTts(segments, i + 1);
-        // When nearing end of page, pre-fetch the entire next page in background
-        if (i >= segments.length - 2) {
-          nextSegments.forEach((_, ni) => prefetchTts(nextSegments, ni));
-        }
+      try {
+        const url = await getTtsUrl(seg);
+        if (abortRef.current) break;
 
         const audio = new Audio(url);
         audioRef.current = audio;
-
-        const engWords = segments[i].original_text.split(/\s+/).filter(Boolean);
+        const engWords = seg.original_text.split(/\s+/).filter(Boolean);
 
         await new Promise<void>((resolve, reject) => {
           audio.onloadedmetadata = () => {
@@ -421,11 +436,20 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
           };
           audio.load();
         });
+
+        if (abortRef.current) break;
+
+        // Configurable pause between segments
+        if (segmentPause > 0) {
+          await new Promise((r) => setTimeout(r, segmentPause * 1000));
+        }
       } catch (e: any) {
         clearTimer();
         setError(e?.message || "TTS playback failed");
         break;
       }
+
+      i++;
     }
 
     setPlaying(false);
@@ -434,73 +458,33 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
     clearTimer();
     audioRef.current = null;
 
-    // Auto-advance to next page and continue playing
-    if (!abortRef.current && offset + displayCount < total) {
-      await new Promise((r) => setTimeout(r, 600));
-      if (!abortRef.current) {
-        const newOff = offset + displayCount;
-        animateAndNavigate("next", newOff, /* andPlay= */ true);
-      }
-    } else if (!abortRef.current) {
-      // Reached end of document — reset resume to start of page
+    if (!abortRef.current) {
       setResumeIndex(0);
-      saveProgress(offset, 0);
+      resumeIndexRef.current = 0;
+      saveProgress(0);
     }
   };
 
-  // Keep playAllRef current so animateAndNavigate can call the latest playAll
-  playAllRef.current = playAll;
+  const goToStart = () => {
+    if (playing) return;
+    setResumeIndex(0);
+    resumeIndexRef.current = 0;
+    saveProgress(0);
+    const el = segmentRefs.current.get(0);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  // ───── word click ────────────────────────────────────────────────────────────
 
   const handleWordClick = (e: React.MouseEvent, phrase: string) => {
     e.stopPropagation();
-    // Strip leading/trailing punctuation but keep spaces (for phrasal verbs like "looking for")
     const clean = phrase.replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, "");
     if (!clean) return;
     setPopover({ word: clean, x: e.clientX, y: e.clientY });
   };
 
-  /** Render a ghost (context) segment — simplified, no interaction */
-  const renderGhostSegment = (seg: Segment) => {
-    const translation = seg.translations.find((t) => t.language_code === language);
-    const result = parseWordPairs(seg.original_text, translation?.translated_text);
-    type PhraseGroup = { words: string[]; translation: string };
-    const phraseGroups: PhraseGroup[] = [];
-    if (result.mode === "words") {
-      const gMap = new Map<number, PhraseGroup>();
-      result.flatWords.forEach((fw) => {
-        if (!gMap.has(fw.groupIndex)) gMap.set(fw.groupIndex, { words: [], translation: fw.translation });
-        gMap.get(fw.groupIndex)!.words.push(fw.word);
-      });
-      phraseGroups.push(...gMap.values());
-    }
-    return (
-      <div key={seg.id} className="rounded-2xl px-6 py-6 bg-white shadow-sm">
-        <div className="flex flex-wrap gap-x-6 gap-y-5 items-start">
-          {result.mode === "words"
-            ? phraseGroups.map((group, gi) => (
-                <div key={gi} className="flex flex-col items-center gap-1">
-                  <span className="text-xl md:text-2xl font-semibold text-[#1a1a1a] text-center leading-tight">
-                    {group.words.join(" ")}
-                  </span>
-                  <span className="text-sm md:text-base text-[#9ca3af] text-center leading-tight">
-                    {group.translation}
-                  </span>
-                </div>
-              ))
-            : result.words.map((word, wi) => (
-                <span key={wi} className="text-xl md:text-2xl font-semibold text-[#1a1a1a] leading-tight">
-                  {word}
-                </span>
-              ))}
-        </div>
-        {result.mode === "sentence" && result.sentenceTranslation && (
-          <p className="mt-4 text-base md:text-lg text-[#9ca3af] leading-relaxed">{result.sentenceTranslation}</p>
-        )}
-      </div>
-    );
-  };
+  // ───── render segment ────────────────────────────────────────────────────────
 
-  /** Render an active-page segment with full interactivity and playback highlighting */
   const renderSegment = (seg: Segment, idx: number) => {
     const translation = seg.translations.find((t) => t.language_code === language);
     const result = parseWordPairs(seg.original_text, translation?.translated_text);
@@ -528,7 +512,12 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
           if (el) segmentRefs.current.set(idx, el);
           else segmentRefs.current.delete(idx);
         }}
-        onClick={() => { if (!playing) setResumeIndex(idx); }}
+        onClick={() => {
+          if (!playing) {
+            setResumeIndex(idx);
+            resumeIndexRef.current = idx;
+          }
+        }}
         className={`relative rounded-2xl px-6 py-6 transition-all duration-500 ${
           isActive
             ? "bg-blue-50 ring-1 ring-blue-200 cursor-default"
@@ -539,7 +528,6 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
             : "bg-white shadow-sm hover:shadow-md cursor-pointer"
         }`}
       >
-        {/* Resume position indicator — shows which segment playback will start from */}
         {!playing && idx === resumeIndex && (
           <span className="absolute top-3 right-4 text-xs text-blue-400 font-medium select-none pointer-events-none">
             ▶ resume
@@ -582,6 +570,11 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
     );
   };
 
+  // ───── JSX ───────────────────────────────────────────────────────────────────
+
+  const hasMore = loadCursor < total;
+  const activePos = activeIndex >= 0 ? (segmentsRef.current[activeIndex]?.position ?? 0) + 1 : null;
+
   return (
     <div>
       {error && (
@@ -591,7 +584,7 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
         </div>
       )}
 
-      {/* Controls — sticky so they remain accessible while scrolling */}
+      {/* Sticky controls bar */}
       <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-gray-100 -mx-6 px-6 py-4 mb-6 flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <button
@@ -602,69 +595,50 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
           >
             {playing ? "⏹ Stop" : "▶ Play"}
           </button>
-          <button onClick={goPrev} disabled={offset === 0 || playing || isAnimating}
-            className="px-4 py-3 text-base border border-gray-200 rounded-full hover:bg-gray-50 disabled:opacity-30 transition">←</button>
-          <button onClick={goNext} disabled={offset + displayCount >= total || playing || isAnimating}
-            className="px-4 py-3 text-base border border-gray-200 rounded-full hover:bg-gray-50 disabled:opacity-30 transition">→</button>
+          <button
+            onClick={goToStart}
+            disabled={playing || resumeIndex === 0}
+            title="Go back to the start"
+            className="px-4 py-3 text-base border border-gray-200 rounded-full hover:bg-gray-50 disabled:opacity-30 transition"
+          >
+            ↑ Start
+          </button>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-400">
-            {offset + 1}–{Math.min(offset + displayCount, total)} of {total}
+            {activePos != null
+              ? `Segment ${activePos} / ${total}`
+              : `${segments.length} / ${total} loaded`}
           </span>
-          <select value={language} onChange={(e) => setLanguage(e.target.value)}
-            className="text-sm border border-gray-200 rounded-full px-4 py-2 focus:outline-none focus:ring-2 focus:ring-gray-300">
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            className="text-sm border border-gray-200 rounded-full px-4 py-2 focus:outline-none focus:ring-2 focus:ring-gray-300"
+          >
             {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
           </select>
         </div>
       </div>
 
-      {/* Reel viewport — mask fades top/bottom edges for scroll-window feel */}
+      {/* Segments list */}
       {loading ? (
         <div className="text-center py-20 text-gray-400 text-lg">Loading segments...</div>
       ) : (
-        <div
-          className="overflow-hidden"
-          style={{
-            WebkitMaskImage:
-              prevSegments.length > 0 && nextSegments.length > 0
-                ? "linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)"
-                : prevSegments.length > 0
-                ? "linear-gradient(to bottom, transparent 0%, black 14%, black 100%)"
-                : nextSegments.length > 0
-                ? "linear-gradient(to bottom, black 0%, black 86%, transparent 100%)"
-                : "none",
-            maskImage:
-              prevSegments.length > 0 && nextSegments.length > 0
-                ? "linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%)"
-                : prevSegments.length > 0
-                ? "linear-gradient(to bottom, transparent 0%, black 14%, black 100%)"
-                : nextSegments.length > 0
-                ? "linear-gradient(to bottom, black 0%, black 86%, transparent 100%)"
-                : "none",
-          }}
-        >
-          {/* Reel — translates vertically during navigation animation */}
-          <div ref={reelRef}>
-            {/* Ghost: last segments of previous page */}
-            {prevSegments.length > 0 && (
-              <div className="space-y-8 mb-8 opacity-30 pointer-events-none select-none">
-                {prevSegments.map(renderGhostSegment)}
-              </div>
+        <>
+          <div className="space-y-8">
+            {segments.map((seg, idx) => renderSegment(seg, idx))}
+          </div>
+
+          {/* Infinite scroll sentinel */}
+          <div ref={sentinelRef} className="py-8 flex justify-center">
+            {loadingMore && (
+              <span className="text-sm text-gray-400">Loading more...</span>
             )}
-
-            {/* Current page — full interactivity */}
-            <div ref={currentSectionRef} className="space-y-8">
-              {segments.map((seg, idx) => renderSegment(seg, idx))}
-            </div>
-
-            {/* Ghost: first segments of next page */}
-            {nextSegments.length > 0 && (
-              <div className="space-y-8 mt-8 opacity-30 pointer-events-none select-none">
-                {nextSegments.map(renderGhostSegment)}
-              </div>
+            {!hasMore && segments.length > 0 && (
+              <span className="text-sm text-gray-300">— End of document —</span>
             )}
           </div>
-        </div>
+        </>
       )}
 
       {popover && (
@@ -673,4 +647,3 @@ export default function Training({ documentId, displayCount, targetLanguage }: P
     </div>
   );
 }
-

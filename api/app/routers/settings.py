@@ -25,6 +25,8 @@ async def get_settings(db: AsyncSession = Depends(get_db)):
         openai_api_key_set=bool(s.openai_api_key),
         tts_voice=s.tts_voice,
         tts_speed=s.tts_speed,
+        segment_pause=s.segment_pause,
+        tts_expressive=s.tts_expressive,
         display_mode=s.display_mode,
         display_count=s.display_count,
         target_language=s.target_language,
@@ -47,6 +49,10 @@ async def update_settings(body: UserSettingsUpdate, db: AsyncSession = Depends(g
         s.tts_voice = body.tts_voice
     if body.tts_speed is not None:
         s.tts_speed = body.tts_speed
+    if body.segment_pause is not None:
+        s.segment_pause = body.segment_pause
+    if body.tts_expressive is not None:
+        s.tts_expressive = body.tts_expressive
     if body.display_mode is not None:
         s.display_mode = body.display_mode
     if body.display_count is not None:
@@ -64,6 +70,8 @@ async def update_settings(body: UserSettingsUpdate, db: AsyncSession = Depends(g
         openai_api_key_set=bool(s.openai_api_key),
         tts_voice=s.tts_voice,
         tts_speed=s.tts_speed,
+        segment_pause=s.segment_pause,
+        tts_expressive=s.tts_expressive,
         display_mode=s.display_mode,
         display_count=s.display_count,
         target_language=s.target_language,

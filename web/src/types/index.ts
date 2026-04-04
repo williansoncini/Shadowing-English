@@ -40,6 +40,8 @@ export interface UserSettings {
   openai_api_key_set: boolean;
   tts_voice: string;
   tts_speed: number;
+  segment_pause: number;
+  tts_expressive: boolean;
   display_mode: string;
   display_count: number;
   target_language: string;
@@ -50,6 +52,8 @@ export interface UserSettingsUpdate {
   openai_api_key?: string;
   tts_voice?: string;
   tts_speed?: number;
+  segment_pause?: number;
+  tts_expressive?: boolean;
   display_mode?: string;
   display_count?: number;
   target_language?: string;

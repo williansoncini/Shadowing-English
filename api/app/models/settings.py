@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.document import Base
@@ -17,5 +17,7 @@ class UserSettings(Base):
     display_count: Mapped[int] = mapped_column(Integer, default=5)
     target_language: Mapped[str] = mapped_column(String(10), default="pt-BR")
     translation_provider: Mapped[str] = mapped_column(String(20), default="openai")
+    segment_pause: Mapped[float] = mapped_column(Float, default=0.5)
+    tts_expressive: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

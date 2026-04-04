@@ -8,6 +8,7 @@ export default function TrainingPage() {
   const [title, setTitle] = useState("");
   const [displayCount, setDisplayCount] = useState(5);
   const [targetLanguage, setTargetLanguage] = useState("pt-BR");
+  const [segmentPause, setSegmentPause] = useState(0.5);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,6 +19,7 @@ export default function TrainingPage() {
         setTitle(doc.title);
         setDisplayCount(settings.display_count);
         setTargetLanguage(settings.target_language);
+        setSegmentPause(settings.segment_pause);
         setReady(true);
       })
       .catch((e) => setError(e.message));
@@ -46,7 +48,7 @@ export default function TrainingPage() {
         </Link>
         <h1 className="text-xl font-bold text-gray-900">{title}</h1>
       </div>
-      <Training documentId={id} displayCount={displayCount} targetLanguage={targetLanguage} />
+      <Training documentId={id} displayCount={displayCount} targetLanguage={targetLanguage} segmentPause={segmentPause} />
     </div>
   );
 }

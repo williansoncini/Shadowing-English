@@ -95,6 +95,46 @@ export default function SettingsPage() {
                 className="w-full mt-1"
               />
             </div>
+            <div>
+              <label className="text-xs text-gray-500 mb-1 block">
+                Pause between segments: {settings.segment_pause}s
+              </label>
+              <input
+                type="range"
+                min="0"
+                max="3"
+                step="0.25"
+                value={settings.segment_pause}
+                onChange={(e) => save({ segment_pause: parseFloat(e.target.value) })}
+                className="w-full mt-1"
+              />
+              <div className="flex justify-between text-xs text-gray-400 mt-1">
+                <span>No pause</span>
+                <span>3s</span>
+              </div>
+            </div>
+            <div className="flex flex-col justify-between">
+              <label className="text-xs text-gray-500 mb-1 block">Expressive Reading</label>
+              <div className="flex items-start gap-3">
+                <button
+                  role="switch"
+                  aria-checked={settings.tts_expressive}
+                  onClick={() => save({ tts_expressive: !settings.tts_expressive })}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 ${
+                    settings.tts_expressive ? "bg-gray-900" : "bg-gray-200"
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow ring-0 transition-transform duration-200 ${
+                      settings.tts_expressive ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+                <span className="text-xs text-gray-500 leading-tight">
+                  Uses AI to adapt tone (curious, joyful, empathetic) based on each sentence
+                </span>
+              </div>
+            </div>
           </div>
         </section>
 

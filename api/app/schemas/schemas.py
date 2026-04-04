@@ -105,6 +105,8 @@ class UserSettingsOut(BaseModel):
     openai_api_key_set: bool = False
     tts_voice: str
     tts_speed: float
+    segment_pause: float
+    tts_expressive: bool
     display_mode: str
     display_count: int
     target_language: str
@@ -117,6 +119,8 @@ class UserSettingsUpdate(BaseModel):
     openai_api_key: str | None = None
     tts_voice: str | None = None
     tts_speed: float | None = Field(None, ge=0.25, le=4.0)
+    segment_pause: float | None = Field(None, ge=0.0, le=3.0)
+    tts_expressive: bool | None = None
     display_mode: str | None = None
     display_count: int | None = Field(None, ge=1, le=50)
     target_language: str | None = None
