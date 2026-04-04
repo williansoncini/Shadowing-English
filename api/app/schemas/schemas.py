@@ -1,0 +1,123 @@
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class DocumentOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    original_filename: str | None
+    content_type: str
+    created_at: datetime
+    updated_at: datetime
+    segment_count: int = 0
+    progress: int = 0
+
+    model_config = {"from_attributes": True}
+
+
+class SegmentTranslationOut(BaseModel):
+    id: int
+    language_code: str
+    translated_text: str
+
+    model_config = {"from_attributes": True}
+
+
+class SegmentOut(BaseModel):
+    id: int
+    position: int
+    original_text: str
+    translations: list[SegmentTranslationOut] = []
+
+    model_config = {"from_attributes": True}
+
+
+class DocumentDetailOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    original_filename: str | None
+    content_type: str
+    created_at: datetime
+    updated_at: datetime
+    segment_count: int = 0
+
+    model_config = {"from_attributes": True}
+
+
+class SegmentsPaginatedOut(BaseModel):
+    segments: list[SegmentOut]
+    total: int
+    offset: int
+    limit: int
+
+
+class TextUpload(BaseModel):
+    title: str = Field(..., min_length=1, max_length=500)
+    text: str = Field(..., min_length=1)
+
+
+class TranslateRequest(BaseModel):
+    segment_id: int
+    language_code: str = Field(..., pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
+
+
+class TranslateResponse(BaseModel):
+    segment_id: int
+    language_code: str
+    translated_text: str
+
+
+class BatchTranslateRequest(BaseModel):
+    segment_ids: list[int] = Field(..., min_length=1, max_length=50)
+    language_code: str = Field(..., pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
+
+
+class BatchTranslateResponse(BaseModel):
+    translations: list[TranslateResponse]
+
+
+class TTSRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=4096)
+    voice: str | None = None
+    speed: float | None = None
+
+
+class TTSWordRequest(BaseModel):
+    word: str = Field(..., min_length=1, max_length=100)
+
+
+class TrainingSessionOut(BaseModel):
+    document_id: uuid.UUID
+    last_segment_position: int
+    total_segments: int = 0
+
+    model_config = {"from_attributes": True}
+
+
+class TrainingSessionUpdate(BaseModel):
+    last_segment_position: int = Field(..., ge=0)
+
+
+class UserSettingsOut(BaseModel):
+    id: int
+    openai_api_key_set: bool = False
+    tts_voice: str
+    tts_speed: float
+    display_mode: str
+    display_count: int
+    target_language: str
+    translation_provider: str
+
+    model_config = {"from_attributes": True}
+
+
+class UserSettingsUpdate(BaseModel):
+    openai_api_key: str | None = None
+    tts_voice: str | None = None
+    tts_speed: float | None = Field(None, ge=0.25, le=4.0)
+    display_mode: str | None = None
+    display_count: int | None = Field(None, ge=1, le=50)
+    target_language: str | None = None
+    translation_provider: str | None = None
