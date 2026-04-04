@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -81,11 +82,13 @@ class BatchTranslateResponse(BaseModel):
 class TTSRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=4096)
     voice: str | None = None
-    speed: float | None = None
+    speed_mode: Literal["slow", "normal", "fast"] | None = None
 
 
 class TTSWordRequest(BaseModel):
     word: str = Field(..., min_length=1, max_length=100)
+    voice: str | None = None
+    speed_mode: Literal["slow", "normal", "fast"] | None = None
 
 
 class TrainingSessionOut(BaseModel):
@@ -104,7 +107,7 @@ class UserSettingsOut(BaseModel):
     id: int
     openai_api_key_set: bool = False
     tts_voice: str
-    tts_speed: float
+    tts_speed_mode: str
     segment_pause: float
     tts_expressive: bool
     display_mode: str
@@ -118,7 +121,7 @@ class UserSettingsOut(BaseModel):
 class UserSettingsUpdate(BaseModel):
     openai_api_key: str | None = None
     tts_voice: str | None = None
-    tts_speed: float | None = Field(None, ge=0.25, le=4.0)
+    tts_speed_mode: Literal["slow", "normal", "fast"] | None = None
     segment_pause: float | None = Field(None, ge=0.0, le=3.0)
     tts_expressive: bool | None = None
     display_mode: str | None = None

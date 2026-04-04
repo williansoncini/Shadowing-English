@@ -8,7 +8,8 @@ export default function TrainingPage() {
   const [title, setTitle] = useState("");
   const [displayCount, setDisplayCount] = useState(5);
   const [targetLanguage, setTargetLanguage] = useState("pt-BR");
-  const [segmentPause, setSegmentPause] = useState(0.5);
+  const [ttsVoice, setTtsVoice] = useState("alloy");
+  const [ttsSpeedMode, setTtsSpeedMode] = useState<"slow" | "normal" | "fast">("normal");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
@@ -19,7 +20,8 @@ export default function TrainingPage() {
         setTitle(doc.title);
         setDisplayCount(settings.display_count);
         setTargetLanguage(settings.target_language);
-        setSegmentPause(settings.segment_pause);
+        setTtsVoice(settings.tts_voice);
+        setTtsSpeedMode((settings.tts_speed_mode as "slow" | "normal" | "fast") || "normal");
         setReady(true);
       })
       .catch((e) => setError(e.message));
@@ -48,7 +50,13 @@ export default function TrainingPage() {
         </Link>
         <h1 className="text-xl font-bold text-gray-900">{title}</h1>
       </div>
-      <Training documentId={id} displayCount={displayCount} targetLanguage={targetLanguage} segmentPause={segmentPause} />
+      <Training
+        documentId={id}
+        displayCount={displayCount}
+        targetLanguage={targetLanguage}
+        ttsVoice={ttsVoice}
+        ttsSpeedMode={ttsSpeedMode}
+      />
     </div>
   );
 }

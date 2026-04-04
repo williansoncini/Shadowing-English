@@ -23,13 +23,15 @@ async def _get_settings(db: AsyncSession) -> UserSettings:
 async def text_to_speech(body: TTSRequest, db: AsyncSession = Depends(get_db)):
     s = await _get_settings(db)
     voice = body.voice or s.tts_voice
-    speed = body.speed or s.tts_speed
-    audio = await generate_tts(body.text, s.openai_api_key, voice=voice, speed=speed, expressive=s.tts_expressive)
+    speed_mode = body.speed_mode or s.tts_speed_mode
+    audio = await generate_tts(body.text, s.openai_api_key, voice=voice, speed_mode=speed_mode, expressive=s.tts_expressive)
     return Response(content=audio, media_type="audio/mpeg")
 
 
 @router.post("/word")
 async def word_to_speech(body: TTSWordRequest, db: AsyncSession = Depends(get_db)):
     s = await _get_settings(db)
-    audio = await generate_tts(body.word, s.openai_api_key, voice=s.tts_voice, speed=1.0, expressive=False)
+    voice = body.voice or s.tts_voice
+    speed_mode = body.speed_mode or s.tts_speed_mode
+    audio = await generate_tts(body.word, s.openai_api_key, voice=voice, speed_mode=speed_mode, expressive=False)
     return Response(content=audio, media_type="audio/mpeg")

@@ -12,7 +12,7 @@ class UserSettings(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     openai_api_key: Mapped[str | None] = mapped_column(Text)  # encrypted
     tts_voice: Mapped[str] = mapped_column(String(20), default="alloy")
-    tts_speed: Mapped[float] = mapped_column(Float, default=1.0)
+    tts_speed_mode: Mapped[str] = mapped_column(String(10), default="normal")
     display_mode: Mapped[str] = mapped_column(String(20), default="paragraphs")
     display_count: Mapped[int] = mapped_column(Integer, default=5)
     target_language: Mapped[str] = mapped_column(String(10), default="pt-BR")

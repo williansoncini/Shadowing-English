@@ -82,16 +82,16 @@ export const translateBatch = (segmentIds: number[], languageCode: string) =>
   ).then((r) => r.translations);
 
 // TTS
-export const textToSpeech = (text: string, voice?: string, speed?: number) =>
+export const textToSpeech = (text: string, voice?: string, speedMode?: "slow" | "normal" | "fast") =>
   requestBlob("/tts", {
     method: "POST",
-    body: JSON.stringify({ text, voice, speed }),
+    body: JSON.stringify({ text, voice, speed_mode: speedMode }),
   });
 
-export const wordToSpeech = (word: string) =>
+export const wordToSpeech = (word: string, voice?: string, speedMode?: "slow" | "normal" | "fast") =>
   requestBlob("/tts/word", {
     method: "POST",
-    body: JSON.stringify({ word }),
+    body: JSON.stringify({ word, voice, speed_mode: speedMode }),
   });
 
 // Training
