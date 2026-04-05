@@ -21,8 +21,7 @@ _SAD_WORDS = {
     "cry", "crying", "weep", "hurt", "broken", "lost", "miss", "missing",
 }
 
-# Instructions only — no speed= parameter. The AI speaks at a naturally different
-# pace by following the instructions, not by having its audio warped.
+# Instructions only — no speed= parameter. Pace differences come from instructions.
 _SPEED_CONFIG: dict[str, str] = {
     "slow": (
         "Speak at a slow, patient pace like a real English teacher helping a beginner. "
@@ -36,6 +35,15 @@ _SPEED_CONFIG: dict[str, str] = {
         "Keep it smooth and fluid — no pauses, no hesitation."
     ),
 }
+
+
+def _speed_to_mode(speed: float) -> str:
+    """Map a numeric speed value to an instruction mode for OpenAI TTS."""
+    if speed <= 0.83:
+        return "slow"
+    if speed >= 1.13:
+        return "fast"
+    return "normal"
 
 
 def get_tone_instruction(text: str) -> str:
@@ -52,9 +60,9 @@ def get_tone_instruction(text: str) -> str:
     return "Speak in a natural, engaging manner that brings the text to life."
 
 
-def _build_instructions(speed_mode: str, expressive: bool, text: str) -> str:
-    """Return the instruction string for the given mode."""
-    speed_instr = _SPEED_CONFIG.get(speed_mode, "")
+def _build_instructions(speed: float, expressive: bool, text: str) -> str:
+    """Return the instruction string for the given speed and mode."""
+    speed_instr = _SPEED_CONFIG.get(_speed_to_mode(speed), "")
     parts: list[str] = []
     if speed_instr:
         parts.append(speed_instr)
@@ -63,8 +71,8 @@ def _build_instructions(speed_mode: str, expressive: bool, text: str) -> str:
     return " ".join(parts)
 
 
-def _cache_key(text: str, voice: str, speed_mode: str, instruction: str = "") -> str:
-    raw = f"{text}|{voice}|{speed_mode}|{instruction}"
+def _cache_key(text: str, voice: str, speed: float, instruction: str = "") -> str:
+    raw = f"openai|{text}|{voice}|{speed:.3f}|{instruction}"
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -72,13 +80,13 @@ async def generate_tts(
     text: str,
     api_key_encrypted: str,
     voice: str = "alloy",
-    speed_mode: str = "normal",
+    speed: float = 1.0,
     expressive: bool = False,
 ) -> bytes:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-    instruction = _build_instructions(speed_mode, expressive, text)
-    key = _cache_key(text, voice, speed_mode, instruction)
+    instruction = _build_instructions(speed, expressive, text)
+    key = _cache_key(text, voice, speed, instruction)
     cache_path = CACHE_DIR / f"{key}.mp3"
 
     if cache_path.exists():
@@ -87,8 +95,6 @@ async def generate_tts(
     api_key = decrypt_value(api_key_encrypted)
     client = AsyncOpenAI(api_key=api_key)
 
-    # Use one model for all modes to keep voice/timbre consistent across slow/normal/fast.
-    # Pace differences come from instructions, not audio time-stretch.
     response = await client.audio.speech.create(
         model="gpt-4o-mini-tts",
         voice=voice,

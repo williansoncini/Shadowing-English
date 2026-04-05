@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -82,13 +81,13 @@ class BatchTranslateResponse(BaseModel):
 class TTSRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=4096)
     voice: str | None = None
-    speed_mode: Literal["slow", "normal", "fast"] | None = None
+    speed: float | None = Field(None, ge=0.5, le=1.5)
 
 
 class TTSWordRequest(BaseModel):
     word: str = Field(..., min_length=1, max_length=100)
     voice: str | None = None
-    speed_mode: Literal["slow", "normal", "fast"] | None = None
+    speed: float | None = Field(None, ge=0.5, le=1.5)
 
 
 class TrainingSessionOut(BaseModel):
@@ -106,8 +105,10 @@ class TrainingSessionUpdate(BaseModel):
 class UserSettingsOut(BaseModel):
     id: int
     openai_api_key_set: bool = False
+    elevenlabs_api_key_set: bool = False
+    elevenlabs_voice_id: str
     tts_voice: str
-    tts_speed_mode: str
+    tts_speed: float
     segment_pause: float
     tts_expressive: bool
     display_mode: str
@@ -120,8 +121,10 @@ class UserSettingsOut(BaseModel):
 
 class UserSettingsUpdate(BaseModel):
     openai_api_key: str | None = None
+    elevenlabs_api_key: str | None = None
+    elevenlabs_voice_id: str | None = None
     tts_voice: str | None = None
-    tts_speed_mode: Literal["slow", "normal", "fast"] | None = None
+    tts_speed: float | None = Field(None, ge=0.5, le=1.5)
     segment_pause: float | None = Field(None, ge=0.0, le=3.0)
     tts_expressive: bool | None = None
     display_mode: str | None = None

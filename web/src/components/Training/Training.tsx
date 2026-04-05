@@ -17,7 +17,7 @@ interface Props {
   displayCount: number;
   targetLanguage: string;
   ttsVoice: string;
-  ttsSpeedMode: "slow" | "normal" | "fast";
+  ttsSpeed: number;
 }
 
 
@@ -149,7 +149,7 @@ function buildWordTimings(words: string[], duration: number) {
   });
 }
 
-export default function Training({ documentId, displayCount, targetLanguage, ttsVoice, ttsSpeedMode }: Props) {
+export default function Training({ documentId, displayCount, targetLanguage, ttsVoice, ttsSpeed }: Props) {
   const [segments, setSegments] = useState<Segment[]>([]);
   const [prevSegments, setPrevSegments] = useState<Segment[]>([]);
   const [nextSegments, setNextSegments] = useState<Segment[]>([]);
@@ -194,7 +194,7 @@ export default function Training({ documentId, displayCount, targetLanguage, tts
     const seg = segs[index];
     const cacheKey = String(seg.id);
     if (ttsCacheRef.current.has(cacheKey)) return;
-    textToSpeech(seg.original_text, ttsVoice, ttsSpeedMode)
+    textToSpeech(seg.original_text, ttsVoice, ttsSpeed)
       .then((blob) => {
         if (!ttsCacheRef.current.has(cacheKey)) {
           ttsCacheRef.current.set(cacheKey, URL.createObjectURL(blob));
@@ -361,7 +361,7 @@ export default function Training({ documentId, displayCount, targetLanguage, tts
     const cacheKey = String(seg.id);
     const cached = ttsCacheRef.current.get(cacheKey);
     if (cached) return cached;
-    const blob = await textToSpeech(seg.original_text, ttsVoice, ttsSpeedMode);
+    const blob = await textToSpeech(seg.original_text, ttsVoice, ttsSpeed);
     const url = URL.createObjectURL(blob);
     ttsCacheRef.current.set(cacheKey, url);
     return url;
@@ -675,7 +675,7 @@ export default function Training({ documentId, displayCount, targetLanguage, tts
         <WordPopover
           word={popover.word}
           voice={ttsVoice}
-          speedMode={ttsSpeedMode}
+          speed={ttsSpeed}
           position={{ x: popover.x, y: popover.y }}
           onClose={() => setPopover(null)}
         />

@@ -38,8 +38,10 @@ export interface TrainingSession {
 export interface UserSettings {
   id: number;
   openai_api_key_set: boolean;
+  elevenlabs_api_key_set: boolean;
+  elevenlabs_voice_id: string;
   tts_voice: string;
-  tts_speed_mode: string;
+  tts_speed: number;
   segment_pause: number;
   tts_expressive: boolean;
   display_mode: string;
@@ -50,8 +52,10 @@ export interface UserSettings {
 
 export interface UserSettingsUpdate {
   openai_api_key?: string;
+  elevenlabs_api_key?: string;
+  elevenlabs_voice_id?: string;
   tts_voice?: string;
-  tts_speed_mode?: string;
+  tts_speed?: number;
   segment_pause?: number;
   tts_expressive?: boolean;
   display_mode?: string;
@@ -72,3 +76,15 @@ export const LANGUAGES = [
 ];
 
 export const VOICES = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"];
+
+export const ELEVENLABS_VOICES = [
+  { id: "21m00Tcm4TlvDq8ikWAM", name: "Rachel (calm, female)" },
+  { id: "AZnzlk1XvdvUeBnXmlld", name: "Domi (confident, female)" },
+  { id: "EXAVITQu4vr4xnSDxMaL", name: "Bella (warm, female)" },
+  { id: "ErXwobaYiN019PkySvjV", name: "Antoni (well-rounded, male)" },
+  { id: "MF3mGyEYCl7XYWbV9V6O", name: "Elli (emotional, female)" },
+  { id: "TxGEqnHWrfWFTfGW9XjX", name: "Josh (deep, male)" },
+  { id: "VR6AewLTigWG4xSOukaG", name: "Arnold (crisp, male)" },
+  { id: "pNInz6obpgDQGcFmaJgB", name: "Adam (deep, male)" },
+  { id: "yoZ06aMxZJJ28mfd3POQ", name: "Sam (raspy, male)" },
+];

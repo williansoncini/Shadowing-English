@@ -4,12 +4,12 @@ import { wordToSpeech } from "../../api/client";
 interface Props {
   word: string;
   voice: string;
-  speedMode: "slow" | "normal" | "fast";
+  speed: number;
   position: { x: number; y: number };
   onClose: () => void;
 }
 
-export default function WordPopover({ word, voice, speedMode, position, onClose }: Props) {
+export default function WordPopover({ word, voice, speed, position, onClose }: Props) {
   const [loading, setLoading] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -30,7 +30,7 @@ export default function WordPopover({ word, voice, speedMode, position, onClose 
   const playWord = async () => {
     setLoading(true);
     try {
-      const blob = await wordToSpeech(word, voice, speedMode);
+      const blob = await wordToSpeech(word, voice, speed);
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audio.play();

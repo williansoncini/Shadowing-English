@@ -9,7 +9,7 @@ export default function TrainingPage() {
   const [displayCount, setDisplayCount] = useState(5);
   const [targetLanguage, setTargetLanguage] = useState("pt-BR");
   const [ttsVoice, setTtsVoice] = useState("alloy");
-  const [ttsSpeedMode, setTtsSpeedMode] = useState<"slow" | "normal" | "fast">("normal");
+  const [ttsSpeed, setTtsSpeed] = useState(1.0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
@@ -21,7 +21,7 @@ export default function TrainingPage() {
         setDisplayCount(settings.display_count);
         setTargetLanguage(settings.target_language);
         setTtsVoice(settings.tts_voice);
-        setTtsSpeedMode((settings.tts_speed_mode as "slow" | "normal" | "fast") || "normal");
+        setTtsSpeed(settings.tts_speed ?? 1.0);
         setReady(true);
       })
       .catch((e) => setError(e.message));
@@ -55,7 +55,7 @@ export default function TrainingPage() {
         displayCount={displayCount}
         targetLanguage={targetLanguage}
         ttsVoice={ttsVoice}
-        ttsSpeedMode={ttsSpeedMode}
+        ttsSpeed={ttsSpeed}
       />
     </div>
   );

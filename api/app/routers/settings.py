@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,8 +23,10 @@ async def get_settings(db: AsyncSession = Depends(get_db)):
     return UserSettingsOut(
         id=s.id,
         openai_api_key_set=bool(s.openai_api_key),
+        elevenlabs_api_key_set=bool(s.elevenlabs_api_key),
+        elevenlabs_voice_id=s.elevenlabs_voice_id,
         tts_voice=s.tts_voice,
-        tts_speed_mode=s.tts_speed_mode,
+        tts_speed=s.tts_speed,
         segment_pause=s.segment_pause,
         tts_expressive=s.tts_expressive,
         display_mode=s.display_mode,
@@ -45,10 +47,14 @@ async def update_settings(body: UserSettingsUpdate, db: AsyncSession = Depends(g
 
     if body.openai_api_key is not None:
         s.openai_api_key = encrypt_value(body.openai_api_key)
+    if body.elevenlabs_api_key is not None:
+        s.elevenlabs_api_key = encrypt_value(body.elevenlabs_api_key)
+    if body.elevenlabs_voice_id is not None:
+        s.elevenlabs_voice_id = body.elevenlabs_voice_id
     if body.tts_voice is not None:
         s.tts_voice = body.tts_voice
-    if body.tts_speed_mode is not None:
-        s.tts_speed_mode = body.tts_speed_mode
+    if body.tts_speed is not None:
+        s.tts_speed = body.tts_speed
     if body.segment_pause is not None:
         s.segment_pause = body.segment_pause
     if body.tts_expressive is not None:
@@ -68,8 +74,10 @@ async def update_settings(body: UserSettingsUpdate, db: AsyncSession = Depends(g
     return UserSettingsOut(
         id=s.id,
         openai_api_key_set=bool(s.openai_api_key),
+        elevenlabs_api_key_set=bool(s.elevenlabs_api_key),
+        elevenlabs_voice_id=s.elevenlabs_voice_id,
         tts_voice=s.tts_voice,
-        tts_speed_mode=s.tts_speed_mode,
+        tts_speed=s.tts_speed,
         segment_pause=s.segment_pause,
         tts_expressive=s.tts_expressive,
         display_mode=s.display_mode,
