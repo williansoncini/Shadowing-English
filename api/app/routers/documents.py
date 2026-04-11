@@ -184,7 +184,7 @@ async def delete_document(doc_id: uuid.UUID, db: AsyncSession = Depends(get_db))
 async def get_segments(
     doc_id: uuid.UUID,
     offset: int = 0,
-    limit: int = 10,
+    limit: int = 0,
     language: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
@@ -201,9 +201,11 @@ async def get_segments(
         .where(DocumentSegment.document_id == doc_id)
         .options(selectinload(DocumentSegment.translations))
         .order_by(DocumentSegment.position)
-        .offset(offset)
-        .limit(limit)
     )
+    if offset > 0:
+        query = query.offset(offset)
+    if limit > 0:
+        query = query.limit(limit)
     result = await db.execute(query)
     segments = result.scalars().all()
 

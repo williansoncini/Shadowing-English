@@ -65,6 +65,10 @@ export const getSegments = (docId: string, offset: number, limit: number, langua
   return request<SegmentsPaginated>(`/documents/${docId}/segments?${params}`);
 };
 
+export const getAllSegments = (docId: string) => {
+  return request<SegmentsPaginated>(`/documents/${docId}/segments`);
+};
+
 // Translation
 export const translateSegment = (segmentId: number, languageCode: string) =>
   request<{ segment_id: number; language_code: string; translated_text: string }>("/translate", {

@@ -6,7 +6,6 @@ import { getDocument, getSettings } from "../api/client";
 export default function TrainingPage() {
   const { id } = useParams<{ id: string }>();
   const [title, setTitle] = useState("");
-  const [displayCount, setDisplayCount] = useState(5);
   const [targetLanguage, setTargetLanguage] = useState("pt-BR");
   const [ttsVoice, setTtsVoice] = useState("alloy");
   const [ttsSpeed, setTtsSpeed] = useState(1.0);
@@ -18,7 +17,6 @@ export default function TrainingPage() {
     Promise.all([getDocument(id), getSettings()])
       .then(([doc, settings]) => {
         setTitle(doc.title);
-        setDisplayCount(settings.display_count);
         setTargetLanguage(settings.target_language);
         setTtsVoice(settings.tts_voice);
         setTtsSpeed(settings.tts_speed ?? 1.0);
@@ -52,7 +50,6 @@ export default function TrainingPage() {
       </div>
       <Training
         documentId={id}
-        displayCount={displayCount}
         targetLanguage={targetLanguage}
         ttsVoice={ttsVoice}
         ttsSpeed={ttsSpeed}
