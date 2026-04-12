@@ -98,6 +98,11 @@ export const wordToSpeech = (word: string, voice?: string, speed?: number) =>
     body: JSON.stringify({ word, voice, speed }),
   });
 
+export const getElevenLabsVoices = () =>
+  request<{ id: string; name: string; category: string; gender: string; accent: string }[]>(
+    "/tts/elevenlabs/voices"
+  );
+
 // Training
 export const getTrainingSession = (docId: string) =>
   request<TrainingSession>(`/training/${docId}`);

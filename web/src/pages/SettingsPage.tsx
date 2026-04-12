@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { getSettings, updateSettings } from "../api/client";
+import { getSettings, updateSettings, getElevenLabsVoices } from "../api/client";
 import type { UserSettings } from "../types";
 import { ELEVENLABS_VOICES, LANGUAGES, VOICES } from "../types";
+
+type ElevenLabsVoice = { id: string; name: string; category: string; gender: string; accent: string };
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<UserSettings | null>(null);
@@ -10,6 +12,8 @@ export default function SettingsPage() {
   const [speedDraft, setSpeedDraft] = useState<number>(1.0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [elVoices, setElVoices] = useState<ElevenLabsVoice[] | null>(null);
+  const [elVoicesLoading, setElVoicesLoading] = useState(false);
   const speedSaved = useRef(true);
 
   useEffect(() => {
@@ -18,6 +22,19 @@ export default function SettingsPage() {
       setSpeedDraft(s.tts_speed);
     });
   }, []);
+
+  // Fetch real ElevenLabs voices when key is set
+  useEffect(() => {
+    if (!settings?.elevenlabs_api_key_set) {
+      setElVoices(null);
+      return;
+    }
+    setElVoicesLoading(true);
+    getElevenLabsVoices()
+      .then((voices) => setElVoices(voices))
+      .catch(() => setElVoices(null)) // fall back to hardcoded list
+      .finally(() => setElVoicesLoading(false));
+  }, [settings?.elevenlabs_api_key_set]);
 
   const save = async (patch: Record<string, unknown>) => {
     setSaving(true);
@@ -130,13 +147,20 @@ export default function SettingsPage() {
               <select
                 value={settings.elevenlabs_voice_id}
                 onChange={(e) => save({ elevenlabs_voice_id: e.target.value })}
-                disabled={!settings.elevenlabs_api_key_set}
+                disabled={!settings.elevenlabs_api_key_set || elVoicesLoading}
                 className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {ELEVENLABS_VOICES.map((v) => (
-                  <option key={v.id} value={v.id}>{v.name}</option>
+                {elVoicesLoading ? (
+                  <option>Loading voices...</option>
+                ) : (elVoices || ELEVENLABS_VOICES.map((v) => ({ id: v.id, name: v.name, category: "", gender: "", accent: "" }))).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}{v.gender || v.accent ? ` (${[v.gender, v.accent].filter(Boolean).join(", ")})` : ""}
+                  </option>
                 ))}
               </select>
+              {elVoices && (
+                <p className="text-xs text-gray-400 mt-1">{elVoices.length} voices from your account</p>
+              )}
             </div>
           </div>
 

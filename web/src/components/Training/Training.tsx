@@ -6,8 +6,10 @@ import {
   textToSpeech,
   getTrainingSession,
   updateTrainingSession,
+  updateSettings,
+  getElevenLabsVoices,
 } from "../../api/client";
-import { LANGUAGES } from "../../types";
+import { LANGUAGES, VOICES, ELEVENLABS_VOICES } from "../../types";
 import WordPopover from "../WordPopover/WordPopover";
 
 interface Props {
@@ -15,6 +17,8 @@ interface Props {
   targetLanguage: string;
   ttsVoice: string;
   ttsSpeed: number;
+  elevenlabsActive: boolean;
+  elevenlabsVoiceId: string;
 }
 
 /** A single display token. Each token = one word in the original text,
@@ -101,7 +105,7 @@ function buildWordTimings(words: string[], duration: number) {
   });
 }
 
-export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpeed }: Props) {
+export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpeed, elevenlabsActive, elevenlabsVoiceId }: Props) {
   const [segments, setSegments] = useState<Segment[]>([]);
   const [total, setTotal] = useState(0);
   const [language, setLanguage] = useState(targetLanguage);
@@ -113,6 +117,11 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
   const [error, setError] = useState("");
   const [popover, setPopover] = useState<{ word: string; x: number; y: number } | null>(null);
   const [progressHover, setProgressHover] = useState<number | null>(null);
+  const [voice, setVoice] = useState(elevenlabsActive ? elevenlabsVoiceId : ttsVoice);
+  const [speed, setSpeed] = useState(ttsSpeed);
+  const [speedDraft, setSpeedDraft] = useState(ttsSpeed);
+  const [showSettings, setShowSettings] = useState(false);
+  const [elVoices, setElVoices] = useState<{ id: string; name: string; gender: string; accent: string }[] | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef(false);
@@ -120,6 +129,8 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
   const segmentRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const ttsCacheRef = useRef<Map<string, string>>(new Map());
   const playingRef = useRef(false);
+  const voiceRef = useRef(elevenlabsActive ? elevenlabsVoiceId : ttsVoice);
+  const speedRef = useRef(ttsSpeed);
 
   // Track which segment IDs already have a translation request in-flight or completed for current language
   const translatedIdsRef = useRef<Set<string>>(new Set());
@@ -136,12 +147,39 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
     ttsCacheRef.current.clear();
   };
 
+  useEffect(() => { voiceRef.current = voice; }, [voice]);
+  useEffect(() => { speedRef.current = speed; }, [speed]);
+
+  useEffect(() => { clearTtsCache(); }, [voice, speed]);
+
+  // Fetch dynamic ElevenLabs voices
+  useEffect(() => {
+    if (!elevenlabsActive) return;
+    getElevenLabsVoices()
+      .then((voices) => setElVoices(voices))
+      .catch(() => setElVoices(null));
+  }, [elevenlabsActive]);
+
+  const handleVoiceChange = (newVoice: string) => {
+    setVoice(newVoice);
+    if (elevenlabsActive) {
+      updateSettings({ elevenlabs_voice_id: newVoice }).catch(() => {});
+    } else {
+      updateSettings({ tts_voice: newVoice }).catch(() => {});
+    }
+  };
+
+  const handleSpeedCommit = (newSpeed: number) => {
+    setSpeed(newSpeed);
+    updateSettings({ tts_speed: newSpeed }).catch(() => {});
+  };
+
   const prefetchTts = (segs: Segment[], index: number) => {
     if (index >= segs.length) return;
     const seg = segs[index];
     const cacheKey = String(seg.id);
     if (ttsCacheRef.current.has(cacheKey)) return;
-    textToSpeech(seg.original_text, ttsVoice, ttsSpeed)
+    textToSpeech(seg.original_text, voiceRef.current, speedRef.current)
       .then((blob) => {
         if (!ttsCacheRef.current.has(cacheKey)) {
           ttsCacheRef.current.set(cacheKey, URL.createObjectURL(blob));
@@ -326,7 +364,7 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
     const cacheKey = String(seg.id);
     const cached = ttsCacheRef.current.get(cacheKey);
     if (cached) return cached;
-    const blob = await textToSpeech(seg.original_text, ttsVoice, ttsSpeed);
+    const blob = await textToSpeech(seg.original_text, voiceRef.current, speedRef.current);
     const url = URL.createObjectURL(blob);
     ttsCacheRef.current.set(cacheKey, url);
     return url;
@@ -545,6 +583,15 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
             >
               {playing ? "⏹ Stop" : "▶ Play"}
             </button>
+            <button
+              onClick={() => setShowSettings((s) => !s)}
+              className={`w-10 h-10 flex items-center justify-center rounded-full border transition ${
+                showSettings ? "bg-gray-100 border-gray-300" : "border-gray-200 hover:bg-gray-50"
+              }`}
+              title="TTS Settings"
+            >
+              ⚙️
+            </button>
             <span className="text-sm text-gray-500 font-medium tabular-nums">{activeSegmentLabel}</span>
           </div>
           <div className="flex items-center gap-3">
@@ -557,6 +604,41 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
             </select>
           </div>
         </div>
+
+        {showSettings && (
+          <div className="flex items-center gap-6 mb-3 px-3 py-2.5 bg-gray-50 rounded-xl">
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              Voice
+              <select
+                value={voice}
+                onChange={(e) => handleVoiceChange(e.target.value)}
+                className="text-sm border border-gray-200 rounded-full px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-gray-300"
+              >
+                {elevenlabsActive
+                  ? (elVoices || ELEVENLABS_VOICES.map((v) => ({ id: v.id, name: v.name, gender: "", accent: "" }))).map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}{v.gender || v.accent ? ` (${[v.gender, v.accent].filter(Boolean).join(", ")})` : ""}
+                      </option>
+                    ))
+                  : VOICES.map((v) => <option key={v} value={v}>{v.charAt(0).toUpperCase() + v.slice(1)}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              Speed
+              <input
+                type="range"
+                min={0.5}
+                max={1.5}
+                step={0.05}
+                value={speedDraft}
+                onChange={(e) => setSpeedDraft(Number(e.target.value))}
+                onPointerUp={() => handleSpeedCommit(speedDraft)}
+                className="w-28 accent-gray-700"
+              />
+              <span className="text-xs tabular-nums w-10 text-center">{speedDraft.toFixed(2)}×</span>
+            </label>
+          </div>
+        )}
 
         {/* Clickable progress bar */}
         <div
@@ -604,8 +686,8 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
       {popover && (
         <WordPopover
           word={popover.word}
-          voice={ttsVoice}
-          speed={ttsSpeed}
+          voice={voice}
+          speed={speed}
           position={{ x: popover.x, y: popover.y }}
           onClose={() => setPopover(null)}
         />

@@ -9,6 +9,8 @@ export default function TrainingPage() {
   const [targetLanguage, setTargetLanguage] = useState("pt-BR");
   const [ttsVoice, setTtsVoice] = useState("alloy");
   const [ttsSpeed, setTtsSpeed] = useState(1.0);
+  const [elevenlabsActive, setElevenlabsActive] = useState(false);
+  const [elevenlabsVoiceId, setElevenlabsVoiceId] = useState("21m00Tcm4TlvDq8ikWAM");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,6 +22,8 @@ export default function TrainingPage() {
         setTargetLanguage(settings.target_language);
         setTtsVoice(settings.tts_voice);
         setTtsSpeed(settings.tts_speed ?? 1.0);
+        setElevenlabsActive(settings.elevenlabs_api_key_set);
+        setElevenlabsVoiceId(settings.elevenlabs_voice_id || "21m00Tcm4TlvDq8ikWAM");
         setReady(true);
       })
       .catch((e) => setError(e.message));
@@ -53,6 +57,8 @@ export default function TrainingPage() {
         targetLanguage={targetLanguage}
         ttsVoice={ttsVoice}
         ttsSpeed={ttsSpeed}
+        elevenlabsActive={elevenlabsActive}
+        elevenlabsVoiceId={elevenlabsVoiceId}
       />
     </div>
   );
