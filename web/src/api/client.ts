@@ -58,6 +58,12 @@ export const uploadText = (title: string, text: string) =>
     body: JSON.stringify({ title, text }),
   });
 
+export const generateContent = (data: { topic?: string | null; word_count?: number | null; difficulty: string }) =>
+  request<Document>("/documents/generate", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
 // Segments
 export const getSegments = (docId: string, offset: number, limit: number, language?: string) => {
   const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });

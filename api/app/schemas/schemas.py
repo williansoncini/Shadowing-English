@@ -58,6 +58,16 @@ class TextUpload(BaseModel):
     text: str = Field(..., min_length=1)
 
 
+class GenerateContentRequest(BaseModel):
+    topic: str | None = Field(None, max_length=500)
+    word_count: int | None = Field(None)
+    difficulty: str = Field("intermediate", pattern=r"^(beginner|intermediate|advanced)$")
+
+    @property
+    def is_random(self) -> bool:
+        return self.topic is None and self.word_count is None
+
+
 class TranslateRequest(BaseModel):
     segment_id: int
     language_code: str = Field(..., pattern=r"^[a-z]{2}(-[A-Z]{2})?$")

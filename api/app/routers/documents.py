@@ -9,13 +9,16 @@ from sqlalchemy.orm import selectinload
 from app.config import settings
 from app.database import get_db
 from app.models.document import Document, DocumentSegment, TrainingSession
+from app.models.settings import UserSettings
 from app.schemas.schemas import (
     DocumentOut,
     DocumentDetailOut,
+    GenerateContentRequest,
     SegmentOut,
     SegmentsPaginatedOut,
     TextUpload,
 )
+from app.services.content_generator import generate_content
 from app.services.pdf_parser import extract_text_from_pdf
 from app.services.segmenter import segment_text
 
@@ -102,6 +105,53 @@ async def upload_text(body: TextUpload, db: AsyncSession = Depends(get_db)):
     await db.flush()
 
     segments = segment_text(body.text)
+    for i, seg_text in enumerate(segments):
+        seg = DocumentSegment(document_id=doc.id, position=i, original_text=seg_text)
+        db.add(seg)
+
+    await db.commit()
+    await db.refresh(doc)
+
+    return DocumentOut(
+        id=doc.id,
+        title=doc.title,
+        original_filename=doc.original_filename,
+        content_type=doc.content_type,
+        created_at=doc.created_at,
+        updated_at=doc.updated_at,
+        segment_count=len(segments),
+        progress=0,
+    )
+
+
+@router.post("/generate", response_model=DocumentOut)
+async def generate_document(body: GenerateContentRequest, db: AsyncSession = Depends(get_db)):
+    # Fetch user settings to get the OpenAI API key
+    result = await db.execute(select(UserSettings).limit(1))
+    settings_row = result.scalar_one_or_none()
+    if not settings_row or not settings_row.openai_api_key:
+        raise HTTPException(400, "OpenAI API key is not configured. Please set it in Settings first.")
+
+    try:
+        title, generated_text = await generate_content(
+            api_key_encrypted=settings_row.openai_api_key,
+            topic=body.topic,
+            word_count=body.word_count,
+            difficulty=body.difficulty,
+        )
+    except Exception as e:
+        raise HTTPException(502, f"Content generation failed: {str(e)}")
+
+    doc = Document(
+        title=title,
+        original_filename=None,
+        content_type="generated",
+        raw_text=generated_text,
+    )
+    db.add(doc)
+    await db.flush()
+
+    segments = segment_text(generated_text)
     for i, seg_text in enumerate(segments):
         seg = DocumentSegment(document_id=doc.id, position=i, original_text=seg_text)
         db.add(seg)

@@ -64,6 +64,39 @@ export interface UserSettingsUpdate {
   translation_provider?: string;
 }
 
+export interface GenerateRequest {
+  topic?: string | null;
+  word_count?: number | null;
+  difficulty: string;
+}
+
+export const DIFFICULTIES = [
+  { value: "beginner", label: "Beginner", description: "Simple vocabulary, short sentences" },
+  { value: "intermediate", label: "Intermediate", description: "Natural English, idiomatic expressions" },
+  { value: "advanced", label: "Advanced", description: "Rich vocabulary, complex structures" },
+];
+
+export const WORD_COUNTS = [
+  { value: 500, label: "500 words" },
+  { value: 1000, label: "1,000 words" },
+  { value: 2000, label: "2,000 words" },
+];
+
+export const SUGGESTED_TOPICS = [
+  "Space Exploration",
+  "Ancient Rome",
+  "How the Brain Works",
+  "Ocean Life",
+  "Quantum Physics",
+  "The History of Music",
+  "Volcanoes and Earthquakes",
+  "Artificial Intelligence",
+  "The Renaissance",
+  "Human Psychology",
+  "Climate Change",
+  "World Mythology",
+];
+
 export const LANGUAGES = [
   { code: "pt-BR", name: "Português (Brasil)" },
   { code: "es", name: "Español" },
