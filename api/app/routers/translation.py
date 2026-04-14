@@ -10,6 +10,8 @@ from app.schemas.schemas import (
     BatchTranslateResponse,
     TranslateRequest,
     TranslateResponse,
+    WordTranslateRequest,
+    WordTranslateResponse,
 )
 from app.services.translation.factory import get_translation_provider
 
@@ -120,3 +122,21 @@ async def translate_batch(body: BatchTranslateRequest, db: AsyncSession = Depend
         await db.commit()
 
     return BatchTranslateResponse(translations=responses)
+
+
+@router.post("/translate/word", response_model=WordTranslateResponse)
+async def translate_word(body: WordTranslateRequest, db: AsyncSession = Depends(get_db)):
+    """Return the best contextual translation plus two alternatives for a word/phrase."""
+    s_result = await db.execute(select(UserSettings).limit(1))
+    settings = s_result.scalar_one_or_none()
+    if not settings or not settings.openai_api_key:
+        raise HTTPException(400, "OpenAI API key not configured. Go to Settings.")
+
+    provider = get_translation_provider(settings.translation_provider, settings.openai_api_key)
+    result = await provider.translate_word_with_context(body.phrase, body.context, body.language_code)
+
+    return WordTranslateResponse(
+        phrase=body.phrase,
+        contextual=result["contextual"],
+        alternatives=result["alternatives"],
+    )

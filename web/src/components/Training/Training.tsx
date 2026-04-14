@@ -112,10 +112,11 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
   const [playing, setPlaying] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [activeWordIndex, setActiveWordIndex] = useState(-1);
+  const [pausedWordIndex, setPausedWordIndex] = useState(-1); // word index frozen when paused
   const [loading, setLoading] = useState(true);
   const [resumeIndex, setResumeIndex] = useState(0);
   const [error, setError] = useState("");
-  const [popover, setPopover] = useState<{ word: string; x: number; y: number } | null>(null);
+  const [popover, setPopover] = useState<{ word: string; context: string; x: number; y: number } | null>(null);
   const [progressHover, setProgressHover] = useState<number | null>(null);
   const [voice, setVoice] = useState(elevenlabsActive ? elevenlabsVoiceId : ttsVoice);
   const [speed, setSpeed] = useState(ttsSpeed);
@@ -131,6 +132,11 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
   const playingRef = useRef(false);
   const voiceRef = useRef(elevenlabsActive ? elevenlabsVoiceId : ttsVoice);
   const speedRef = useRef(ttsSpeed);
+  // Always-current refs so stale closures (e.g. keyboard handler) read the right value
+  const activeIndexRef = useRef(-1);
+  const resumeIndexRef = useRef(0);
+  const activeWordIndexRef = useRef(-1);  // tracks current word during playback
+  const resumeWordIndexRef = useRef(-1);  // word to seek to on the next resume
 
   // Track which segment IDs already have a translation request in-flight or completed for current language
   const translatedIdsRef = useRef<Set<string>>(new Set());
@@ -268,17 +274,19 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
         setSegments(data.segments);
         setTotal(data.total);
         const pos = Math.min(session.last_segment_position, data.segments.length - 1);
-        setResumeIndex(Math.max(0, pos));
+        const safePos = Math.max(0, pos);
+        resumeIndexRef.current = safePos;
+        setResumeIndex(safePos);
         setLoading(false);
 
         // Prefetch TTS for the resume segment and next
-        prefetchTts(data.segments, pos);
-        prefetchTts(data.segments, pos + 1);
+        prefetchTts(data.segments, safePos);
+        prefetchTts(data.segments, safePos + 1);
 
         // Auto-scroll to saved position after DOM renders
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            const el = segmentRefs.current.get(Math.max(0, pos));
+            const el = segmentRefs.current.get(safePos);
             if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
           });
         });
@@ -323,6 +331,7 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
         e.preventDefault();
         setResumeIndex((prev) => {
           const next = Math.min(prev + 1, segments.length - 1);
+          resumeIndexRef.current = next;
           const el = segmentRefs.current.get(next);
           if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
           return next;
@@ -331,6 +340,7 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
         e.preventDefault();
         setResumeIndex((prev) => {
           const next = Math.max(prev - 1, 0);
+          resumeIndexRef.current = next;
           const el = segmentRefs.current.get(next);
           if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
           return next;
@@ -348,15 +358,23 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
   };
 
   const stopPlayback = () => {
-    const savedIdx = activeIndex >= 0 ? activeIndex : resumeIndex;
+    // Use refs — state values are stale inside keyboard-handler closures
+    const savedIdx = activeIndexRef.current >= 0 ? activeIndexRef.current : resumeIndexRef.current;
+    const savedWordIdx = activeWordIndexRef.current; // capture before reset
     abortRef.current = true;
     setPlaying(false);
     playingRef.current = false;
     clearTimer();
     if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    activeIndexRef.current = -1;
     setActiveIndex(-1);
+    activeWordIndexRef.current = -1;
     setActiveWordIndex(-1);
+    resumeIndexRef.current = savedIdx;
     setResumeIndex(savedIdx);
+    // Save word-level position so the next playAll can seek there
+    resumeWordIndexRef.current = savedWordIdx;
+    setPausedWordIndex(savedWordIdx);
     saveProgress(savedIdx);
   };
 
@@ -377,11 +395,20 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
     playingRef.current = true;
     setError("");
     abortRef.current = false;
+    setPausedWordIndex(-1); // clear visual pause marker
 
-    for (let i = resumeIndex; i < segments.length; i++) {
+    // Freeze start positions before the loop mutates the refs
+    const startSegIdx = resumeIndexRef.current;
+    const startWordIdx = resumeWordIndexRef.current;
+    resumeWordIndexRef.current = -1; // reset so subsequent segments start from the beginning
+
+    for (let i = startSegIdx; i < segments.length; i++) {
       if (abortRef.current) break;
+      activeIndexRef.current = i;
       setActiveIndex(i);
+      activeWordIndexRef.current = -1;
       setActiveWordIndex(-1);
+      resumeIndexRef.current = i;
       setResumeIndex(i);
 
       const el = segmentRefs.current.get(i);
@@ -404,15 +431,27 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
             const dur = audio.duration;
             const engTimings = buildWordTimings(engWords, dur);
             clearTimer();
+
+            // Seek to the word where we paused — only for the first segment of this resume
+            if (i === startSegIdx && startWordIdx > 0 && startWordIdx < engTimings.length) {
+              audio.currentTime = engTimings[startWordIdx].start;
+            }
+
             timerRef.current = window.setInterval(() => {
               const ct = audio.currentTime;
               let ewi = engTimings.findIndex((t) => ct >= t.start && ct < t.end);
               if (ewi === -1 && ct >= dur && engTimings.length > 0) ewi = engTimings.length - 1;
+              activeWordIndexRef.current = ewi;
               setActiveWordIndex(ewi);
             }, 50);
             audio.play().catch(reject);
           };
-          audio.onended = () => { clearTimer(); setActiveWordIndex(engWords.length - 1); resolve(); };
+          audio.onended = () => {
+            clearTimer();
+            activeWordIndexRef.current = engWords.length - 1;
+            setActiveWordIndex(engWords.length - 1);
+            resolve();
+          };
           audio.onerror = () => { clearTimer(); reject(new Error("Audio playback failed")); };
           audio.load();
         });
@@ -425,27 +464,33 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
 
     setPlaying(false);
     playingRef.current = false;
+    activeIndexRef.current = -1;
     setActiveIndex(-1);
+    activeWordIndexRef.current = -1;
     setActiveWordIndex(-1);
     clearTimer();
     audioRef.current = null;
 
     if (!abortRef.current) {
+      resumeIndexRef.current = 0;
       setResumeIndex(0);
       saveProgress(0);
     }
   };
 
-  const handleWordClick = (e: React.MouseEvent, phrase: string) => {
+  const handleWordClick = (e: React.MouseEvent, phrase: string, context: string) => {
     e.stopPropagation();
     const clean = phrase.replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, "");
     if (!clean) return;
-    setPopover({ word: clean, x: e.clientX, y: e.clientY });
+    setPopover({ word: clean, context, x: e.clientX, y: e.clientY });
   };
 
   const handleSegmentClick = (idx: number) => {
     if (!playing) {
+      resumeIndexRef.current = idx;
+      resumeWordIndexRef.current = -1;
       setResumeIndex(idx);
+      setPausedWordIndex(-1);
       saveProgress(idx);
     }
   };
@@ -455,7 +500,10 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
     const rect = e.currentTarget.getBoundingClientRect();
     const fraction = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const targetIdx = Math.round(fraction * (total - 1));
+    resumeIndexRef.current = targetIdx;
+    resumeWordIndexRef.current = -1;
     setResumeIndex(targetIdx);
+    setPausedWordIndex(-1);
     saveProgress(targetIdx);
     const el = segmentRefs.current.get(targetIdx);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -523,10 +571,15 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
             ? phraseGroups.map((group, gi) => {
                 const isActiveGroup = isActive && activeWordIndex >= group.firstFlatIdx && activeWordIndex <= group.lastFlatIdx;
                 const isPastGroup = isActive && activeWordIndex >= 0 && activeWordIndex > group.lastFlatIdx;
+                const isPausedGroup = !isActive && !playing && idx === resumeIndex
+                  && pausedWordIndex >= group.firstFlatIdx && pausedWordIndex <= group.lastFlatIdx;
                 return (
-                  <div key={gi} className="flex flex-col items-center gap-1 cursor-pointer" onClick={(e) => handleWordClick(e, group.phrase)}>
+                  <div key={gi} className="flex flex-col items-center gap-1 cursor-pointer" onClick={(e) => handleWordClick(e, group.phrase, seg.original_text)}>
                     <span className={`text-xl md:text-2xl font-semibold text-center leading-tight rounded px-1 transition-colors duration-150 ${
-                      isActiveGroup ? "bg-blue-500 text-white" : isPastGroup ? "text-gray-300" : "text-[#1a1a1a] hover:text-blue-600"
+                      isActiveGroup ? "bg-blue-500 text-white"
+                      : isPausedGroup ? "ring-2 ring-amber-400 text-[#1a1a1a]"
+                      : isPastGroup ? "text-gray-300"
+                      : "text-[#1a1a1a] hover:text-blue-600"
                     }`}>{group.words.join(" ")}</span>
                     <span className={`text-sm md:text-base text-center leading-tight transition-colors duration-150 ${
                       isActiveGroup ? "text-blue-500 font-medium" : isPastGroup ? "text-gray-300" : "text-[#9ca3af]"
@@ -537,10 +590,14 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
             : result.words.map((word, wi) => {
                 const isActiveWord = isActive && wi === activeWordIndex;
                 const isPast = isActive && wi < activeWordIndex;
+                const isPausedWord = !isActive && !playing && idx === resumeIndex && wi === pausedWordIndex;
                 return (
-                  <div key={wi} className="flex flex-col items-center gap-1 cursor-pointer" onClick={(e) => handleWordClick(e, word)}>
+                  <div key={wi} className="flex flex-col items-center gap-1 cursor-pointer" onClick={(e) => handleWordClick(e, word, seg.original_text)}>
                     <span className={`text-xl md:text-2xl font-semibold text-center leading-tight rounded px-1 transition-colors duration-150 ${
-                      isActiveWord ? "bg-blue-500 text-white" : isPast ? "text-gray-300" : "text-[#1a1a1a] hover:text-blue-600"
+                      isActiveWord ? "bg-blue-500 text-white"
+                      : isPausedWord ? "ring-2 ring-amber-400 text-[#1a1a1a]"
+                      : isPast ? "text-gray-300"
+                      : "text-[#1a1a1a] hover:text-blue-600"
                     }`}>{word}</span>
                   </div>
                 );
@@ -686,6 +743,8 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
       {popover && (
         <WordPopover
           word={popover.word}
+          context={popover.context}
+          language={language}
           voice={voice}
           speed={speed}
           position={{ x: popover.x, y: popover.y }}

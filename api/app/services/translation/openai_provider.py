@@ -142,3 +142,46 @@ class OpenAITranslationProvider(TranslationProvider):
                 except Exception:
                     output.append(texts[i])
         return output
+
+    async def translate_word_with_context(
+        self, phrase: str, context: str, target_language: str
+    ) -> dict:
+        """Return {contextual, alternatives: [str, str]} — Duolingo-style word lookup."""
+        api_key = decrypt_value(self.api_key_encrypted)
+        client = AsyncOpenAI(api_key=api_key)
+        lang_name = LANGUAGE_NAMES.get(target_language, target_language)
+
+        system_prompt = (
+            f"You are a bilingual dictionary. The user will give you an English word or phrase and the sentence it appears in.\n"
+            f"Provide translations to {lang_name}:\n"
+            f"1. The best translation for this specific context.\n"
+            f"2. Two alternative translations that are also commonly used for this word/phrase.\n"
+            f"Return ONLY valid JSON in this exact shape, no explanation:\n"
+            f'{{\"contextual\": \"...\", \"alternatives\": [\"...\", \"...\"]}}'
+        )
+        user_prompt = f'Word/phrase: "{phrase}"\nSentence: "{context}"'
+
+        response = await client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            temperature=0.2,
+            max_tokens=256,
+        )
+        raw = response.choices[0].message.content.strip()
+        # Strip possible markdown wrapper
+        raw = re.sub(r"^```(?:json)?\s*", "", raw, flags=re.IGNORECASE)
+        raw = re.sub(r"\s*```$", "", raw).strip()
+
+        try:
+            parsed = json.loads(raw)
+            contextual = str(parsed.get("contextual", phrase))
+            alternatives = [str(a) for a in parsed.get("alternatives", [])[:2]]
+            # Pad alternatives to always have 2 entries
+            while len(alternatives) < 2:
+                alternatives.append(contextual)
+            return {"contextual": contextual, "alternatives": alternatives}
+        except (json.JSONDecodeError, TypeError):
+            return {"contextual": phrase, "alternatives": [phrase, phrase]}

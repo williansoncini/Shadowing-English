@@ -91,6 +91,12 @@ export const translateBatch = (segmentIds: number[], languageCode: string) =>
     }
   ).then((r) => r.translations);
 
+export const translateWord = (phrase: string, context: string, languageCode: string) =>
+  request<{ phrase: string; contextual: string; alternatives: string[] }>("/translate/word", {
+    method: "POST",
+    body: JSON.stringify({ phrase, context, language_code: languageCode }),
+  });
+
 // TTS
 export const textToSpeech = (text: string, voice?: string, speed?: number) =>
   requestBlob("/tts", {

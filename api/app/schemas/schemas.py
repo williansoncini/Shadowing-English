@@ -88,6 +88,18 @@ class BatchTranslateResponse(BaseModel):
     translations: list[TranslateResponse]
 
 
+class WordTranslateRequest(BaseModel):
+    phrase: str = Field(..., min_length=1, max_length=200)
+    context: str = Field(..., min_length=1, max_length=2000)
+    language_code: str = Field(..., pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
+
+
+class WordTranslateResponse(BaseModel):
+    phrase: str
+    contextual: str
+    alternatives: list[str]
+
+
 class TTSRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=4096)
     voice: str | None = None

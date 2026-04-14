@@ -1,16 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { wordToSpeech } from "../../api/client";
+import { wordToSpeech, translateWord } from "../../api/client";
 
 interface Props {
   word: string;
+  context: string;
+  language: string;
   voice: string;
   speed: number;
   position: { x: number; y: number };
   onClose: () => void;
 }
 
-export default function WordPopover({ word, voice, speed, position, onClose }: Props) {
-  const [loading, setLoading] = useState(false);
+interface WordTranslation {
+  contextual: string;
+  alternatives: string[];
+}
+
+export default function WordPopover({ word, context, language, voice, speed, position, onClose }: Props) {
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [translation, setTranslation] = useState<WordTranslation | null>(null);
+  const [translationLoading, setTranslationLoading] = useState(true);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -23,12 +32,45 @@ export default function WordPopover({ word, voice, speed, position, onClose }: P
     return () => document.removeEventListener("mousedown", handle);
   }, [onClose]);
 
+  // Auto-play on mount — cancelled flag prevents double-play in React StrictMode
   useEffect(() => {
-    playWord();
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const blob = await wordToSpeech(word, voice, speed);
+        if (cancelled) return;
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.play();
+        audio.onended = () => URL.revokeObjectURL(url);
+      } catch {
+        // silently fail
+      }
+    };
+    run();
+    return () => { cancelled = true; };
   }, []);
 
+  // Fetch translations on mount
+  useEffect(() => {
+    let cancelled = false;
+    setTranslationLoading(true);
+    translateWord(word, context, language)
+      .then((result: { phrase: string; contextual: string; alternatives: string[] }) => {
+        if (!cancelled) setTranslation(result);
+      })
+      .catch(() => {
+        if (!cancelled) setTranslation(null);
+      })
+      .finally(() => {
+        if (!cancelled) setTranslationLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [word, context, language]);
+
   const playWord = async () => {
-    setLoading(true);
+    if (audioLoading) return;
+    setAudioLoading(true);
     try {
       const blob = await wordToSpeech(word, voice, speed);
       const url = URL.createObjectURL(blob);
@@ -38,24 +80,61 @@ export default function WordPopover({ word, voice, speed, position, onClose }: P
     } catch {
       // silently fail
     } finally {
-      setLoading(false);
+      setAudioLoading(false);
     }
   };
+
+  // Clamp popover to viewport
+  const popoverWidth = 220;
+  const left = Math.min(position.x, window.innerWidth - popoverWidth - 12);
+  const top = position.y + 12;
 
   return (
     <div
       ref={ref}
-      className="fixed z-50 bg-white border border-gray-200 rounded-lg shadow-lg px-4 py-3 min-w-[120px]"
-      style={{ left: position.x, top: position.y + 8 }}
+      className="fixed z-50 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden"
+      style={{ left, top, width: popoverWidth }}
     >
-      <p className="text-sm font-semibold text-gray-900 mb-2">{word}</p>
-      <button
-        onClick={playWord}
-        disabled={loading}
-        className="text-xs text-gray-500 hover:text-gray-900 transition flex items-center gap-1"
-      >
-        {loading ? "Playing..." : "🔊 Listen"}
-      </button>
+      {/* Header */}
+      <div className="px-4 pt-3 pb-2 border-b border-gray-100 flex items-center justify-between">
+        <span className="text-sm font-semibold text-gray-900">{word}</span>
+        <button
+          onClick={playWord}
+          disabled={audioLoading}
+          className="text-gray-400 hover:text-gray-700 transition text-base leading-none"
+          title="Listen"
+        >
+          {audioLoading ? "…" : "🔊"}
+        </button>
+      </div>
+
+      {/* Translation options */}
+      <div className="p-2 space-y-1">
+        {translationLoading ? (
+          <>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={`h-9 rounded-lg bg-gray-100 animate-pulse ${i === 0 ? "opacity-100" : "opacity-60"}`} />
+            ))}
+          </>
+        ) : translation ? (
+          <>
+            {/* Contextual (correct) translation */}
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-50 border border-green-200">
+              <span className="text-green-600 text-xs font-bold flex-shrink-0">✓</span>
+              <span className="text-sm font-medium text-green-800">{translation.contextual}</span>
+            </div>
+            {/* Alternative translations */}
+            {translation.alternatives.map((alt: string, i: number) => (
+              <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-50 border border-gray-200">
+                <span className="text-gray-300 text-xs font-bold flex-shrink-0">◦</span>
+                <span className="text-sm text-gray-600">{alt}</span>
+              </div>
+            ))}
+          </>
+        ) : (
+          <div className="px-3 py-2 text-xs text-gray-400 text-center">No translation available</div>
+        )}
+      </div>
     </div>
   );
 }
