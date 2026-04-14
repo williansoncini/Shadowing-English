@@ -92,16 +92,16 @@ export default function WordPopover({ word, context, language, voice, speed, pos
   return (
     <div
       ref={ref}
-      className="fixed z-50 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden"
+      className="fixed z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl overflow-hidden"
       style={{ left, top, width: popoverWidth }}
     >
       {/* Header */}
-      <div className="px-4 pt-3 pb-2 border-b border-gray-100 flex items-center justify-between">
-        <span className="text-sm font-semibold text-gray-900">{word}</span>
+      <div className="px-4 pt-3 pb-2 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+        <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{word}</span>
         <button
           onClick={playWord}
           disabled={audioLoading}
-          className="text-gray-400 hover:text-gray-700 transition text-base leading-none"
+          className="text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition text-base leading-none"
           title="Listen"
         >
           {audioLoading ? "…" : "🔊"}
@@ -113,26 +113,28 @@ export default function WordPopover({ word, context, language, voice, speed, pos
         {translationLoading ? (
           <>
             {[0, 1, 2].map((i) => (
-              <div key={i} className={`h-9 rounded-lg bg-gray-100 animate-pulse ${i === 0 ? "opacity-100" : "opacity-60"}`} />
+              <div key={i} className={`h-9 rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse ${i === 0 ? "opacity-100" : "opacity-60"}`} />
             ))}
           </>
         ) : translation ? (
           <>
             {/* Contextual (correct) translation */}
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-50 border border-green-200">
-              <span className="text-green-600 text-xs font-bold flex-shrink-0">✓</span>
-              <span className="text-sm font-medium text-green-800">{translation.contextual}</span>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800/60">
+              <span className="text-green-600 dark:text-green-400 text-xs font-bold flex-shrink-0">✓</span>
+              <span className="text-sm font-medium text-green-800 dark:text-green-300">{translation.contextual}</span>
             </div>
             {/* Alternative translations */}
-            {translation.alternatives.map((alt: string, i: number) => (
-              <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-50 border border-gray-200">
-                <span className="text-gray-300 text-xs font-bold flex-shrink-0">◦</span>
-                <span className="text-sm text-gray-600">{alt}</span>
+            {translation.alternatives.filter(
+              (alt: string) => alt.toLowerCase().trim() !== translation.contextual.toLowerCase().trim()
+            ).map((alt: string, i: number) => (
+              <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+                <span className="text-gray-300 dark:text-gray-600 text-xs font-bold flex-shrink-0">◦</span>
+                <span className="text-sm text-gray-600 dark:text-gray-400">{alt}</span>
               </div>
             ))}
           </>
         ) : (
-          <div className="px-3 py-2 text-xs text-gray-400 text-center">No translation available</div>
+          <div className="px-3 py-2 text-xs text-gray-400 dark:text-gray-600 text-center">No translation available</div>
         )}
       </div>
     </div>

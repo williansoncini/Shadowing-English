@@ -546,12 +546,12 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
         onClick={() => handleSegmentClick(idx)}
         className={`relative rounded-2xl px-6 py-6 transition-all duration-500 ${
           isActive
-            ? "bg-blue-50 ring-1 ring-blue-200 cursor-default"
+            ? "bg-blue-50 dark:bg-blue-950/30 ring-1 ring-blue-200 dark:ring-blue-800/50 cursor-default"
             : playing
             ? "opacity-30 cursor-default"
             : idx === resumeIndex
-            ? "bg-white shadow-sm ring-1 ring-blue-300 cursor-pointer"
-            : "bg-white shadow-sm hover:shadow-md cursor-pointer"
+            ? "bg-white dark:bg-gray-900 shadow-sm ring-1 ring-blue-300 dark:ring-blue-700 cursor-pointer"
+            : "bg-white dark:bg-gray-900 shadow-sm hover:shadow-md cursor-pointer"
         }`}
       >
         {/* Segment position indicator */}
@@ -577,12 +577,12 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
                   <div key={gi} className="flex flex-col items-center gap-1 cursor-pointer" onClick={(e) => handleWordClick(e, group.phrase, seg.original_text)}>
                     <span className={`text-xl md:text-2xl font-semibold text-center leading-tight rounded px-1 transition-colors duration-150 ${
                       isActiveGroup ? "bg-blue-500 text-white"
-                      : isPausedGroup ? "ring-2 ring-amber-400 text-[#1a1a1a]"
-                      : isPastGroup ? "text-gray-300"
-                      : "text-[#1a1a1a] hover:text-blue-600"
+                      : isPausedGroup ? "ring-2 ring-amber-400 text-[#1a1a1a] dark:text-gray-100"
+                      : isPastGroup ? "text-gray-300 dark:text-gray-600"
+                      : "text-[#1a1a1a] dark:text-gray-100 hover:text-blue-600"
                     }`}>{group.words.join(" ")}</span>
                     <span className={`text-sm md:text-base text-center leading-tight transition-colors duration-150 ${
-                      isActiveGroup ? "text-blue-500 font-medium" : isPastGroup ? "text-gray-300" : "text-[#9ca3af]"
+                      isActiveGroup ? "text-blue-500 font-medium" : isPastGroup ? "text-gray-300 dark:text-gray-600" : "text-[#9ca3af] dark:text-gray-500"
                     }`}>{group.translation}</span>
                   </div>
                 );
@@ -595,16 +595,16 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
                   <div key={wi} className="flex flex-col items-center gap-1 cursor-pointer" onClick={(e) => handleWordClick(e, word, seg.original_text)}>
                     <span className={`text-xl md:text-2xl font-semibold text-center leading-tight rounded px-1 transition-colors duration-150 ${
                       isActiveWord ? "bg-blue-500 text-white"
-                      : isPausedWord ? "ring-2 ring-amber-400 text-[#1a1a1a]"
-                      : isPast ? "text-gray-300"
-                      : "text-[#1a1a1a] hover:text-blue-600"
+                      : isPausedWord ? "ring-2 ring-amber-400 text-[#1a1a1a] dark:text-gray-100"
+                      : isPast ? "text-gray-300 dark:text-gray-600"
+                      : "text-[#1a1a1a] dark:text-gray-100 hover:text-blue-600"
                     }`}>{word}</span>
                   </div>
                 );
               })}
         </div>
         {result.mode === "sentence" && result.sentenceTranslation && (
-          <p className={`mt-4 text-base md:text-lg leading-relaxed transition-colors duration-150 ${isActive ? "text-blue-500" : "text-[#9ca3af]"}`}>
+          <p className={`mt-4 text-base md:text-lg leading-relaxed transition-colors duration-150 ${isActive ? "text-blue-500" : "text-[#9ca3af] dark:text-gray-500"}`}>
             {result.sentenceTranslation}
           </p>
         )}
@@ -622,20 +622,20 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
   return (
     <div>
       {error && (
-        <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 flex items-center justify-between">
+          <div className="mb-4 px-4 py-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-lg text-sm text-red-700 dark:text-red-400 flex items-center justify-between">
           <span>{error}</span>
           <button onClick={() => setError("")} className="text-red-400 hover:text-red-600 ml-4">✕</button>
         </div>
       )}
 
       {/* Sticky controls */}
-      <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-gray-100 -mx-6 px-6 pt-4 pb-2 mb-6">
+      <div className="sticky top-0 z-20 bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm border-b border-gray-100 dark:border-gray-800 -mx-6 px-6 pt-4 pb-2 mb-6">
         <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
           <div className="flex items-center gap-3">
             <button
               onClick={playAll}
               className={`px-6 py-3 text-base font-semibold rounded-full transition ${
-                playing ? "bg-red-500 text-white hover:bg-red-600" : "bg-gray-900 text-white hover:bg-gray-800"
+                playing ? "bg-red-500 text-white hover:bg-red-600" : "bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100"
               }`}
             >
               {playing ? "⏹ Stop" : "▶ Play"}
@@ -643,19 +643,19 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
             <button
               onClick={() => setShowSettings((s) => !s)}
               className={`w-10 h-10 flex items-center justify-center rounded-full border transition ${
-                showSettings ? "bg-gray-100 border-gray-300" : "border-gray-200 hover:bg-gray-50"
+                showSettings ? "bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-700" : "border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"
               }`}
               title="TTS Settings"
             >
               ⚙️
             </button>
-            <span className="text-sm text-gray-500 font-medium tabular-nums">{activeSegmentLabel}</span>
+            <span className="text-sm text-gray-500 dark:text-gray-400 font-medium tabular-nums">{activeSegmentLabel}</span>
           </div>
           <div className="flex items-center gap-3">
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
-              className="text-sm border border-gray-200 rounded-full px-4 py-2 focus:outline-none focus:ring-2 focus:ring-gray-300"
+              className="text-sm border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 rounded-full px-4 py-2 focus:outline-none focus:ring-2 focus:ring-gray-300"
             >
               {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
             </select>
@@ -663,13 +663,13 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
         </div>
 
         {showSettings && (
-          <div className="flex items-center gap-6 mb-3 px-3 py-2.5 bg-gray-50 rounded-xl">
-            <label className="flex items-center gap-2 text-sm text-gray-600">
+          <div className="flex items-center gap-6 mb-3 px-3 py-2.5 bg-gray-50 dark:bg-gray-900 rounded-xl">
+            <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
               Voice
               <select
                 value={voice}
                 onChange={(e) => handleVoiceChange(e.target.value)}
-                className="text-sm border border-gray-200 rounded-full px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-gray-300"
+                className="text-sm border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 rounded-full px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-gray-300"
               >
                 {elevenlabsActive
                   ? (elVoices || ELEVENLABS_VOICES.map((v) => ({ id: v.id, name: v.name, gender: "", accent: "" }))).map((v) => (
@@ -680,7 +680,7 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
                   : VOICES.map((v) => <option key={v} value={v}>{v.charAt(0).toUpperCase() + v.slice(1)}</option>)}
               </select>
             </label>
-            <label className="flex items-center gap-2 text-sm text-gray-600">
+            <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
               Speed
               <input
                 type="range"
@@ -699,7 +699,7 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
 
         {/* Clickable progress bar */}
         <div
-          className="relative h-2 bg-gray-100 rounded-full cursor-pointer group"
+          className="relative h-2 bg-gray-100 dark:bg-gray-800 rounded-full cursor-pointer group"
           onClick={handleProgressBarClick}
           onMouseMove={handleProgressBarHover}
           onMouseLeave={() => setProgressHover(null)}
@@ -731,9 +731,9 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
 
       {/* Segments list — continuous scroll */}
       {loading ? (
-        <div className="text-center py-20 text-gray-400 text-lg">Loading segments...</div>
+        <div className="text-center py-20 text-gray-400 dark:text-gray-600 text-lg">Loading segments...</div>
       ) : segments.length === 0 ? (
-        <div className="text-center py-20 text-gray-400 text-lg">No segments found.</div>
+        <div className="text-center py-20 text-gray-400 dark:text-gray-600 text-lg">No segments found.</div>
       ) : (
         <div className="space-y-6">
           {segments.map((seg, idx) => renderSegment(seg, idx))}

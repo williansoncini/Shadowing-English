@@ -27,10 +27,10 @@ export default function HomePage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Your Documents</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Your Documents</h1>
         <button
           onClick={() => setShowUpload(!showUpload)}
-          className="px-4 py-2.5 bg-gray-900 text-white text-sm font-medium rounded-lg hover:bg-gray-800 transition"
+          className="px-4 py-2.5 bg-gray-900 text-white text-sm font-medium rounded-lg hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100 transition"
         >
           {showUpload ? "Close" : "+ Add Document"}
         </button>
@@ -48,7 +48,7 @@ export default function HomePage() {
       )}
 
       {loading ? (
-        <div className="text-center py-16 text-gray-400">Loading...</div>
+        <div className="text-center py-16 text-gray-400 dark:text-gray-600">Loading...</div>
       ) : (
         <DocumentList
           documents={documents}

@@ -105,7 +105,7 @@ export default function Upload({ onUploaded }: Props) {
   ];
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-6">
+    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-6">
       {/* Tabs */}
       <div className="flex gap-2 mb-6">
         {tabs.map((tab) => (
@@ -116,10 +116,10 @@ export default function Upload({ onUploaded }: Props) {
               mode === tab.key
                 ? tab.primary
                   ? "bg-indigo-600 text-white"
-                  : "bg-gray-900 text-white"
+                  : "bg-gray-900 dark:bg-white text-white dark:text-gray-900"
                 : tab.primary
                   ? "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
             }`}
           >
             {tab.key === "generate" && "✨ "}{tab.label}
@@ -132,7 +132,7 @@ export default function Upload({ onUploaded }: Props) {
         <div>
           {/* Topic Input */}
           <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
               What do you want to read about?
             </label>
             <input
@@ -140,14 +140,14 @@ export default function Upload({ onUploaded }: Props) {
               placeholder='e.g. "The science behind black holes", "How ancient Egyptians built the pyramids"...'
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
+              className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-500 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
               disabled={loading}
             />
           </div>
 
           {/* Suggested Topics */}
           <div className="mb-5">
-            <p className="text-xs text-gray-400 mb-2">Suggested topics:</p>
+            <p className="text-xs text-gray-400 dark:text-gray-600 mb-2">Suggested topics:</p>
             <div className="flex flex-wrap gap-2">
               {SUGGESTED_TOPICS.map((t) => (
                 <button
@@ -157,7 +157,7 @@ export default function Upload({ onUploaded }: Props) {
                   className={`text-xs px-3 py-1.5 rounded-full border transition ${
                     topic === t
                       ? "bg-indigo-50 border-indigo-300 text-indigo-700"
-                      : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100 hover:border-gray-300"
+                      : "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
                   }`}
                 >
                   {t}
@@ -168,7 +168,7 @@ export default function Upload({ onUploaded }: Props) {
 
           {/* Word Count */}
           <div className="mb-5">
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
               Word count
             </label>
             <div className="flex gap-2">
@@ -179,8 +179,8 @@ export default function Upload({ onUploaded }: Props) {
                   disabled={loading}
                   className={`text-sm px-4 py-2 rounded-lg border transition ${
                     wordCount === wc.value
-                      ? "bg-gray-900 text-white border-gray-900"
-                      : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
+                      ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900 border-gray-900 dark:border-white"
+                      : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
                   }`}
                 >
                   {wc.label}
@@ -191,7 +191,7 @@ export default function Upload({ onUploaded }: Props) {
 
           {/* Difficulty */}
           <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
               Difficulty level
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -202,12 +202,12 @@ export default function Upload({ onUploaded }: Props) {
                   disabled={loading}
                   className={`text-left px-3 py-2.5 rounded-lg border transition ${
                     difficulty === d.value
-                      ? "bg-gray-900 text-white border-gray-900"
-                      : "bg-white text-gray-700 border-gray-200 hover:border-gray-300"
+                      ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900 border-gray-900 dark:border-white"
+                      : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
                   }`}
                 >
                   <span className="text-sm font-medium block">{d.label}</span>
-                  <span className={`text-xs ${difficulty === d.value ? "text-gray-300" : "text-gray-400"}`}>
+                  <span className={`text-xs ${difficulty === d.value ? "text-gray-300 dark:text-gray-600" : "text-gray-400 dark:text-gray-500"}`}>
                     {d.description}
                   </span>
                 </button>
@@ -245,7 +245,7 @@ export default function Upload({ onUploaded }: Props) {
           </div>
 
           {loading && (
-            <p className="mt-3 text-xs text-gray-400">
+            <p className="mt-3 text-xs text-gray-400 dark:text-gray-600">
               This may take a few seconds depending on the word count...
             </p>
           )}
@@ -260,7 +260,7 @@ export default function Upload({ onUploaded }: Props) {
             placeholder="Document title (optional)"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full mb-4 px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
+            className="w-full mb-4 px-4 py-2.5 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-500 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
           />
           <div
             onDragOver={(e) => {
@@ -271,10 +271,10 @@ export default function Upload({ onUploaded }: Props) {
             onDrop={onDrop}
             onClick={() => fileRef.current?.click()}
             className={`border-2 border-dashed rounded-lg p-10 text-center cursor-pointer transition ${
-              dragging ? "border-gray-400 bg-gray-50" : "border-gray-200 hover:border-gray-300"
+              dragging ? "border-gray-400 bg-gray-50 dark:bg-gray-800" : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
             }`}
           >
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-500 dark:text-gray-400">
               {loading ? "Uploading..." : "Drop a PDF here or click to select"}
             </p>
             <input
@@ -299,19 +299,19 @@ export default function Upload({ onUploaded }: Props) {
             placeholder="Document title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full mb-4 px-4 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
+            className="w-full mb-4 px-4 py-2.5 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-500 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
           />
           <textarea
             placeholder="Paste your English text here..."
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={8}
-            className="w-full mb-4 px-4 py-3 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300 resize-none"
+            className="w-full mb-4 px-4 py-3 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-500 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300 resize-none"
           />
           <button
             onClick={handleText}
             disabled={loading || !title.trim() || !text.trim()}
-            className="px-5 py-2.5 bg-gray-900 text-white text-sm font-medium rounded-lg hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition"
+            className="px-5 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-medium rounded-lg hover:bg-gray-800 dark:hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
           >
             {loading ? "Saving..." : "Save Document"}
           </button>
