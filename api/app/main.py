@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.routers import documents, training, tts, translation, settings as settings_router
+from app.routers import conversation, writing
 
 app = FastAPI(title="Shadowing English API", version="1.0.0")
 
@@ -19,6 +20,8 @@ app.include_router(training.router, prefix="/api/training", tags=["training"])
 app.include_router(tts.router, prefix="/api/tts", tags=["tts"])
 app.include_router(translation.router, prefix="/api", tags=["translation"])
 app.include_router(settings_router.router, prefix="/api/settings", tags=["settings"])
+app.include_router(conversation.router, prefix="/api/conversation", tags=["conversation"])
+app.include_router(writing.router, prefix="/api/writing", tags=["writing"])
 
 
 @app.get("/api/health")

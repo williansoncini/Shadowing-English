@@ -1,14 +1,14 @@
 # Shadowing English
 
-English training app focused on the **Shadowing** technique — listen and repeat simultaneously while following along with text and translations.
+English training app focused on the **Shadowing** technique — listen and repeat simultaneously while following along with text and translations. Also includes **AI conversation practice** and **writing exercises** to build your English skills interactively.
 
 ## Stack
 
 - **Backend:** FastAPI (Python 3.12)
 - **Frontend:** React 18 + TypeScript + Vite + Tailwind CSS
 - **Database:** PostgreSQL 16
-- **TTS:** OpenAI TTS API
-- **Translation:** OpenAI GPT-4o-mini (configurable provider)
+- **TTS:** OpenAI TTS API / ElevenLabs (optional, higher quality)
+- **Translation & AI:** OpenAI GPT-4o-mini (AI tutor, writing feedback, grammar exercises)
 - **Infrastructure:** Docker Compose
 
 ## Quick Start
@@ -29,25 +29,77 @@ docker compose up --build
 # API docs: http://localhost:8000/docs
 ```
 
+## Getting API Keys
+
+### OpenAI API Key (required)
+
+The OpenAI key is used for translation, TTS (text-to-speech), AI conversation practice, and writing feedback.
+
+1. Go to [platform.openai.com](https://platform.openai.com)
+2. Sign up or log in
+3. Click your profile icon → **API keys**
+4. Click **Create new secret key**, give it a name, and copy it
+5. ⚠️ The key is shown only once — save it immediately
+6. Paste it in the app under **Settings → OpenAI API Key**
+
+> **Cost note:** GPT-4o-mini and TTS are very affordable. A typical language-learning session costs a few cents. Add credits at [platform.openai.com/account/billing](https://platform.openai.com/account/billing).
+
+---
+
+### ElevenLabs API Key (optional — higher quality TTS)
+
+ElevenLabs provides much more natural-sounding speech. The **free tier** gives 10,000 characters/month and access to all premade voices.
+
+1. Go to [elevenlabs.io](https://elevenlabs.io)
+2. Sign up for a free account (no credit card required)
+3. Click your profile icon (bottom-left) → **Profile + API key**
+4. Click the eye icon next to your API key to reveal it, then copy it
+5. Paste it in the app under **Settings → ElevenLabs API Key**
+
+> **Free tier voices:** All voices marked with ★ in the Settings dropdown are available on the free plan. Premium/cloned voices require a paid plan.
+
+> **Speed note:** ElevenLabs supports real speed control (0.7×–1.2×). When no ElevenLabs key is set, OpenAI TTS is used as fallback.
+
+---
+
 ## Usage
 
-1. Go to **Settings** and enter your OpenAI API key
-2. Add a document (upload PDF or paste text)
+1. Go to **Settings** and enter your OpenAI API key (and optionally ElevenLabs)
+2. Add a document (upload PDF, paste text, or generate AI content)
 3. Click **Train** on any document
-4. Use **Play** to hear the text read aloud, segment by segment
-5. Click any word to hear its pronunciation
-6. Translation loads automatically beneath each segment
+4. **Shadowing tab:** Use **Play** to hear the text read aloud, segment by segment — repeat along!
+5. **Conversation tab:** After shadowing, chat with your AI tutor about the text to practice speaking
+6. Go to **Writing** to practice free writing or grammar exercises with instant AI feedback
+7. Click any word during shadowing to hear its pronunciation
 
 ## Features
 
+### Shadowing
 - Upload PDF or paste plain text
+- AI-generated content on any topic and difficulty level
 - Automatic text segmentation by paragraphs
 - Line-by-line English text with translation below
 - TTS playback with configurable voice and speed
 - Click any word to hear pronunciation
 - Progress saved per document
 - Multiple translation languages (pt-BR, es, fr, de, it, ja, ko, zh)
+
+### Conversation Practice
+- After a Shadowing session, switch to the **Conversation** tab
+- Chat with Sam, your AI English tutor, who knows the document context
+- The tutor gently corrects grammar errors and keeps the conversation going
+- Practice speaking/writing about topics you just read
+
+### Writing Practice
+- **Free Writing:** Write anything in English and get instant AI feedback — grammar corrections, strengths, and tips
+- **Grammar Exercises:** Choose a grammar topic (12 topics: To Be, Simple Past, Present Perfect, Modal Verbs, Conditionals, and more) and the AI generates a unique exercise, then checks your answer with detailed feedback
+
+### Settings
+- OpenAI TTS voices: alloy, echo, fable, onyx, nova, shimmer
+- ElevenLabs voices: 25+ premade free voices + any cloned/professional voices on your account
+- Speed control (0.5×–1.5×)
 - Configurable display (paragraphs/words count per page)
+- Multiple translation languages
 - Minimal, clean UI
 
 ## API Endpoints
@@ -56,6 +108,7 @@ docker compose up --build
 |--------|----------|-------------|
 | POST | `/api/documents/upload` | Upload PDF file |
 | POST | `/api/documents/upload/text` | Upload plain text |
+| POST | `/api/documents/generate` | Generate AI content |
 | GET | `/api/documents` | List all documents |
 | GET | `/api/documents/{id}` | Get document details |
 | DELETE | `/api/documents/{id}` | Delete document |
@@ -63,7 +116,52 @@ docker compose up --build
 | POST | `/api/translate` | Translate segment on demand |
 | POST | `/api/tts` | Text-to-speech (returns MP3) |
 | POST | `/api/tts/word` | Single word TTS |
+| GET | `/api/tts/elevenlabs/voices` | List ElevenLabs voices |
 | GET | `/api/training/{doc_id}` | Get training progress |
 | PUT | `/api/training/{doc_id}` | Update training progress |
+| POST | `/api/conversation` | AI tutor chat |
+| POST | `/api/writing/check` | Check free writing |
+| POST | `/api/writing/exercise` | Generate grammar exercise |
+| POST | `/api/writing/exercise/check` | Check exercise answer |
 | GET | `/api/settings` | Get user settings |
 | PUT | `/api/settings` | Update user settings |
+
+## Contributing
+
+This is an open-source project! Contributions are very welcome.
+
+### How to contribute
+
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature/your-feature`
+3. Make your changes with clear commits
+4. Test locally with `docker compose up --build`
+5. Open a Pull Request describing what you changed and why
+
+### Ideas for contributions
+
+- Add more translation providers (Google Translate, DeepL)
+- Add more grammar exercise topics and exercise types
+- Add pronunciation scoring (record user's voice and compare)
+- Add spaced repetition for vocabulary review
+- Add streaks / gamification
+- Dark mode improvements
+- Mobile-optimized layout
+- Add more TTS providers (Azure, Google Cloud TTS)
+- Internationalize the UI (not just the translations of documents)
+
+### Development setup
+
+```bash
+# Backend (hot reload)
+docker compose up api db
+
+# Frontend (separate terminal, hot reload)
+cd web && npm install && npm run dev
+```
+
+The frontend proxies `/api` to `http://localhost:8000` via Vite config.
+
+## License
+
+MIT

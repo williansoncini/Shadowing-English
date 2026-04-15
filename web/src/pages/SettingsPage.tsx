@@ -152,14 +152,38 @@ export default function SettingsPage() {
               >
                 {elVoicesLoading ? (
                   <option>Loading voices...</option>
-                ) : (elVoices || ELEVENLABS_VOICES.map((v) => ({ id: v.id, name: v.name, category: "", gender: "", accent: "" }))).map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}{v.gender || v.accent ? ` (${[v.gender, v.accent].filter(Boolean).join(", ")})` : ""}
-                  </option>
-                ))}
+                ) : elVoices ? (
+                  <>
+                    {/* Sort: premade (free) first, then professional/other */}
+                    {[
+                      ...elVoices.filter((v) => v.category === "premade"),
+                      ...elVoices.filter((v) => v.category !== "premade"),
+                    ].map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.category === "premade" ? "★ " : ""}{v.name}
+                        {v.gender || v.accent ? ` (${[v.gender, v.accent].filter(Boolean).join(", ")})` : ""}
+                        {v.category !== "premade" ? " [Pro]" : ""}
+                      </option>
+                    ))}
+                  </>
+                ) : (
+                  /* Fallback to hardcoded voices — all are free/premade */
+                  ELEVENLABS_VOICES.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      ★ {v.name} — {v.description}
+                    </option>
+                  ))
+                )}
               </select>
-              {elVoices && (
-                <p className="text-xs text-gray-400 dark:text-gray-600 mt-1">{elVoices.length} voices from your account</p>
+              {elVoices ? (
+                <p className="text-xs text-gray-400 dark:text-gray-600 mt-1">
+                  {elVoices.filter((v) => v.category === "premade").length} free voices (★) ·{" "}
+                  {elVoices.filter((v) => v.category !== "premade").length} professional
+                </p>
+              ) : (
+                <p className="text-xs text-gray-400 dark:text-gray-600 mt-1">
+                  ★ = free tier voices
+                </p>
               )}
             </div>
           </div>

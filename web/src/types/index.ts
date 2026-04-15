@@ -111,13 +111,91 @@ export const LANGUAGES = [
 export const VOICES = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"];
 
 export const ELEVENLABS_VOICES = [
-  { id: "21m00Tcm4TlvDq8ikWAM", name: "Rachel (calm, female)" },
-  { id: "AZnzlk1XvdvUeBnXmlld", name: "Domi (confident, female)" },
-  { id: "EXAVITQu4vr4xnSDxMaL", name: "Bella (warm, female)" },
-  { id: "ErXwobaYiN019PkySvjV", name: "Antoni (well-rounded, male)" },
-  { id: "MF3mGyEYCl7XYWbV9V6O", name: "Elli (emotional, female)" },
-  { id: "TxGEqnHWrfWFTfGW9XjX", name: "Josh (deep, male)" },
-  { id: "VR6AewLTigWG4xSOukaG", name: "Arnold (crisp, male)" },
-  { id: "pNInz6obpgDQGcFmaJgB", name: "Adam (deep, male)" },
-  { id: "yoZ06aMxZJJ28mfd3POQ", name: "Sam (raspy, male)" },
+  { id: "21m00Tcm4TlvDq8ikWAM", name: "Rachel", description: "calm, female", free: true },
+  { id: "AZnzlk1XvdvUeBnXmlld", name: "Domi", description: "confident, female", free: true },
+  { id: "EXAVITQu4vr4xnSDxMaL", name: "Bella", description: "warm, female", free: true },
+  { id: "ErXwobaYiN019PkySvjV", name: "Antoni", description: "well-rounded, male", free: true },
+  { id: "MF3mGyEYCl7XYWbV9V6O", name: "Elli", description: "emotional, female", free: true },
+  { id: "TxGEqnHWrfWFTfGW9XjX", name: "Josh", description: "deep, male", free: true },
+  { id: "VR6AewLTigWG4xSOukaG", name: "Arnold", description: "crisp, male", free: true },
+  { id: "pNInz6obpgDQGcFmaJgB", name: "Adam", description: "deep, male", free: true },
+  { id: "yoZ06aMxZJJ28mfd3POQ", name: "Sam", description: "raspy, male", free: true },
+  { id: "XB0fDUnXU5powFXDhCwa", name: "Charlotte", description: "Swedish, female", free: true },
+  { id: "iP95p4xoKVk53GoZ742B", name: "Chris", description: "casual, male", free: true },
+  { id: "cgSgspJ2msm6clMCkdW9", name: "Jessica", description: "expressive, female", free: true },
+  { id: "FGY2WhTYpPnrIDTdsKH5", name: "Laura", description: "upbeat, female", free: true },
+  { id: "TX3LPaxmHKxFdv7VOQHJ", name: "Liam", description: "articulate, male", free: true },
+  { id: "XrExE9yKIg1WjnnlVkGX", name: "Matilda", description: "warm, female", free: true },
+  { id: "bIHbv24MWmeRgasZH58o", name: "Will", description: "friendly, male", free: true },
+  { id: "nPczCjzI2devNBz1zQrb", name: "Brian", description: "deep, male", free: true },
+  { id: "onwK4e9ZLuTAKqWW03F9", name: "Daniel", description: "authoritative, male", free: true },
+  { id: "9BWtsMINqrJLrRacOk9x", name: "Aria", description: "expressive, female", free: true },
+  { id: "pFZP5JQG7iQjIQuC4Bku", name: "Lily", description: "warm, female", free: true },
+  { id: "IKne3meq5aSn9XLyUdCD", name: "Charlie", description: "natural, male", free: true },
+  { id: "N2lVS1w4EtoT3dr4eOWO", name: "Callum", description: "intense, male", free: true },
+  { id: "SAz9YHcvj6GT2YYXdXww", name: "River", description: "calm, non-binary", free: true },
+  { id: "CwhRBWXzGAHq8TQ4Fs17", name: "Roger", description: "confident, male", free: true },
+  { id: "EkK6vu9Kqca3FX63W1vG", name: "George", description: "raspy, male", free: true },
 ];
+
+// ---------------------------------------------------------------------------
+// Grammar topics for Writing Practice
+// ---------------------------------------------------------------------------
+
+export interface GrammarTopic {
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+}
+
+export const GRAMMAR_TOPICS: GrammarTopic[] = [
+  { id: "to-be", label: "To Be", description: "am, is, are, was, were", icon: "🔵" },
+  { id: "simple-present", label: "Simple Present", description: "Actions & habits", icon: "🕐" },
+  { id: "present-continuous", label: "Present Continuous", description: "Actions in progress", icon: "🔄" },
+  { id: "simple-past", label: "Simple Past", description: "Completed actions", icon: "⏪" },
+  { id: "past-continuous", label: "Past Continuous", description: "Actions in progress in the past", icon: "🕰️" },
+  { id: "present-perfect", label: "Present Perfect", description: "Past with present relevance", icon: "✅" },
+  { id: "future-will", label: "Future (will / going to)", description: "Intentions & predictions", icon: "🔮" },
+  { id: "modal-verbs", label: "Modal Verbs", description: "can, could, must, should, might", icon: "🎛️" },
+  { id: "conditionals", label: "Conditionals", description: "If clauses (0, 1, 2, 3)", icon: "🔀" },
+  { id: "articles", label: "Articles", description: "a, an, the — and zero article", icon: "📌" },
+  { id: "prepositions", label: "Prepositions", description: "in, on, at, by, with...", icon: "📍" },
+  { id: "phrasal-verbs", label: "Phrasal Verbs", description: "Common verb + particle combos", icon: "💫" },
+];
+
+// ---------------------------------------------------------------------------
+// Writing Practice types
+// ---------------------------------------------------------------------------
+
+export interface WritingError {
+  original: string;
+  corrected: string;
+  explanation: string;
+}
+
+export interface WritingFeedback {
+  score: number;
+  overall: string;
+  errors: WritingError[];
+  strengths: string[];
+  tips: string[];
+}
+
+export interface GrammarExercise {
+  topic: string;
+  explanation: string;
+  example: string;
+  instructions: string;
+  prompt: string;
+  hints: string[];
+}
+
+export interface ExerciseFeedback {
+  score: number;
+  correct: boolean;
+  feedback: string;
+  corrected_version: string;
+  grammar_errors: WritingError[];
+  well_done: string[];
+}

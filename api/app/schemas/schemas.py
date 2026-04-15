@@ -153,3 +153,77 @@ class UserSettingsUpdate(BaseModel):
     display_count: int | None = Field(None, ge=1, le=50)
     target_language: str | None = None
     translation_provider: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Conversation (AI Tutor)
+# ---------------------------------------------------------------------------
+
+class ChatMessage(BaseModel):
+    role: str = Field(..., pattern=r"^(user|assistant)$")
+    content: str = Field(..., min_length=1, max_length=4000)
+
+
+class ConversationRequest(BaseModel):
+    document_id: uuid.UUID | None = None
+    messages: list[ChatMessage] = Field(default=[], min_length=0, max_length=50)
+
+
+class ConversationResponse(BaseModel):
+    response: str
+
+
+# ---------------------------------------------------------------------------
+# Writing Practice
+# ---------------------------------------------------------------------------
+
+class WriteCheckRequest(BaseModel):
+    text: str = Field(..., min_length=10, max_length=5000)
+
+
+class WritingErrorOut(BaseModel):
+    original: str
+    corrected: str
+    explanation: str
+
+
+class WritingFeedbackOut(BaseModel):
+    score: int
+    overall: str
+    errors: list[WritingErrorOut] = []
+    strengths: list[str] = []
+    tips: list[str] = []
+
+
+class GrammarExerciseRequest(BaseModel):
+    topic: str = Field(..., min_length=2, max_length=100)
+
+
+class GrammarExerciseOut(BaseModel):
+    topic: str
+    explanation: str
+    example: str
+    instructions: str
+    prompt: str
+    hints: list[str] = []
+
+
+class ExerciseCheckRequest(BaseModel):
+    topic: str = Field(..., min_length=2, max_length=100)
+    exercise_prompt: str = Field(..., min_length=5, max_length=2000)
+    user_answer: str = Field(..., min_length=5, max_length=5000)
+
+
+class GrammarErrorOut(BaseModel):
+    original: str
+    corrected: str
+    explanation: str
+
+
+class ExerciseFeedbackOut(BaseModel):
+    score: int
+    correct: bool
+    feedback: str
+    corrected_version: str = ""
+    grammar_errors: list[GrammarErrorOut] = []
+    well_done: list[str] = []

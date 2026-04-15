@@ -133,3 +133,75 @@ export const updateSettings = (data: UserSettingsUpdate) =>
     method: "PUT",
     body: JSON.stringify(data),
   });
+
+// Conversation (AI Tutor)
+export const sendConversationMessage = (
+  messages: { role: string; content: string }[],
+  documentId?: string
+) =>
+  request<{ response: string }>("/conversation", {
+    method: "POST",
+    body: JSON.stringify({ document_id: documentId ?? null, messages }),
+  });
+
+export const transcribeAudio = async (blob: Blob, mimeType: string): Promise<string> => {
+  const ext = mimeType.includes("mp4")
+    ? "mp4"
+    : mimeType.includes("ogg")
+      ? "ogg"
+      : mimeType.includes("wav")
+        ? "wav"
+        : "webm";
+  const form = new FormData();
+  form.append("audio", blob, `recording.${ext}`);
+  const res = await fetch(`${BASE}/conversation/transcribe`, { method: "POST", body: form });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || "Transcription failed");
+  }
+  const data = await res.json();
+  return (data.text as string) || "";
+};
+
+// Writing Practice
+export const checkWriting = (text: string) =>
+  request<{
+    score: number;
+    overall: string;
+    errors: { original: string; corrected: string; explanation: string }[];
+    strengths: string[];
+    tips: string[];
+  }>("/writing/check", {
+    method: "POST",
+    body: JSON.stringify({ text }),
+  });
+
+export const getGrammarExercise = (topic: string) =>
+  request<{
+    topic: string;
+    explanation: string;
+    example: string;
+    instructions: string;
+    prompt: string;
+    hints: string[];
+  }>("/writing/exercise", {
+    method: "POST",
+    body: JSON.stringify({ topic }),
+  });
+
+export const checkExerciseAnswer = (
+  topic: string,
+  exercise_prompt: string,
+  user_answer: string
+) =>
+  request<{
+    score: number;
+    correct: boolean;
+    feedback: string;
+    corrected_version: string;
+    grammar_errors: { original: string; corrected: string; explanation: string }[];
+    well_done: string[];
+  }>("/writing/exercise/check", {
+    method: "POST",
+    body: JSON.stringify({ topic, exercise_prompt, user_answer }),
+  });

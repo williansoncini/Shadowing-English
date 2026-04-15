@@ -5,6 +5,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { path: "/", label: "Documents" },
+    { path: "/writing", label: "Writing" },
     { path: "/settings", label: "Settings" },
   ];
 
