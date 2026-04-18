@@ -20,6 +20,19 @@ export default function TrainingPage() {
 
   useEffect(() => {
     if (!id) return;
+    const saved = localStorage.getItem(`training:active-tab:${id}`);
+    if (saved === "shadowing" || saved === "conversation") {
+      setActiveTab(saved);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+    localStorage.setItem(`training:active-tab:${id}`, activeTab);
+  }, [id, activeTab]);
+
+  useEffect(() => {
+    if (!id) return;
     Promise.all([getDocument(id), getSettings()])
       .then(([doc, settings]) => {
         setTitle(doc.title);

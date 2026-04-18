@@ -5,20 +5,20 @@ import GrammarExercise from "../components/Writing/GrammarExercise";
 type Tab = "free" | "grammar";
 
 const tabs: { id: Tab; label: string; description: string }[] = [
+  { id: "grammar", label: "🧠 Training Exercises", description: "Short mixed practice" },
   { id: "free", label: "✍️ Free Writing", description: "Write freely and get AI feedback" },
-  { id: "grammar", label: "📝 Grammar Exercises", description: "Practice specific grammar topics" },
 ];
 
 export default function WritingPage() {
-  const [activeTab, setActiveTab] = useState<Tab>("free");
+  const [activeTab, setActiveTab] = useState<Tab>("grammar");
 
   return (
     <div>
       {/* Page header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Writing Practice</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Training & Writing</h1>
         <p className="text-gray-500 dark:text-gray-400 mt-1">
-          Improve your English writing with AI-powered feedback and grammar exercises.
+          Practice quick exercises or get detailed feedback on your writing.
         </p>
       </div>
 

@@ -199,3 +199,36 @@ export interface ExerciseFeedback {
   grammar_errors: WritingError[];
   well_done: string[];
 }
+
+export interface ConversationHistory {
+  document_id: string | null;
+  summary: string;
+  messages: { role: "user" | "assistant"; content: string }[];
+}
+
+export type ExerciseType = "writing" | "autocomplete" | "multiple_choice";
+
+export interface ExerciseItem {
+  id: string;
+  exercise_type: ExerciseType;
+  instructions: string;
+  prompt: string;
+  choices: string[];
+  solution: string | null;
+}
+
+export interface ExerciseBatch {
+  topic: string | null;
+  items: ExerciseItem[];
+  total: number;
+}
+
+export interface ExerciseItemFeedback {
+  score: number;
+  correct: boolean;
+  accepted_for_progress: boolean;
+  feedback: string;
+  hint: string;
+  corrected_answer: string;
+  details: string;
+}

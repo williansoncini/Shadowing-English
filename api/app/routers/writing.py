@@ -13,11 +13,17 @@ from app.schemas.schemas import (
     GrammarExerciseOut,
     ExerciseCheckRequest,
     ExerciseFeedbackOut,
+    ExerciseBatchRequest,
+    ExerciseBatchOut,
+    ExerciseItemCheckRequest,
+    ExerciseItemFeedbackOut,
 )
 from app.services.writing_checker import (
     check_free_writing,
     generate_grammar_exercise,
     check_grammar_exercise,
+    generate_exercise_batch,
+    check_exercise_item,
 )
 
 router = APIRouter()
@@ -55,3 +61,28 @@ async def check_exercise(body: ExerciseCheckRequest, db: AsyncSession = Depends(
         body.user_answer,
     )
     return ExerciseFeedbackOut(**result)
+
+
+@router.post("/exercises/batch", response_model=ExerciseBatchOut)
+async def get_exercise_batch(body: ExerciseBatchRequest, db: AsyncSession = Depends(get_db)):
+    api_key = await _require_openai_key(db)
+    result = await generate_exercise_batch(api_key, body.topic, body.count, body.exercise_types)
+    items = result.get("items", [])
+    return ExerciseBatchOut(topic=body.topic, items=items, total=len(items))
+
+
+@router.post("/exercises/check", response_model=ExerciseItemFeedbackOut)
+async def check_exercise_item_answer(
+    body: ExerciseItemCheckRequest, db: AsyncSession = Depends(get_db)
+):
+    api_key = await _require_openai_key(db)
+    result = await check_exercise_item(
+        api_key,
+        body.exercise_type,
+        body.prompt,
+        body.user_answer,
+        body.solution,
+        body.detail_level,
+        body.feedback_language,
+    )
+    return ExerciseItemFeedbackOut(**result)

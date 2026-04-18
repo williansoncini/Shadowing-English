@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import uuid
 from datetime import datetime
 
@@ -23,6 +25,7 @@ class Document(Base):
 
     segments: Mapped[list["DocumentSegment"]] = relationship(back_populates="document", cascade="all, delete-orphan", order_by="DocumentSegment.position")
     training_sessions: Mapped[list["TrainingSession"]] = relationship(back_populates="document", cascade="all, delete-orphan")
+    conversation_sessions: Mapped[list["ConversationSession"]] = relationship(back_populates="document", cascade="all, delete-orphan")
 
 
 class DocumentSegment(Base):
@@ -60,3 +63,29 @@ class TrainingSession(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     document: Mapped["Document"] = relationship(back_populates="training_sessions")
+
+
+class ConversationSession(Base):
+    __tablename__ = "conversation_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_key: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), nullable=True, unique=True)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    document: Mapped[Document | None] = relationship(back_populates="conversation_sessions")
+    messages: Mapped[list["ConversationMessage"]] = relationship(back_populates="session", cascade="all, delete-orphan", order_by="ConversationMessage.id")
+
+
+class ConversationMessage(Base):
+    __tablename__ = "conversation_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(Integer, ForeignKey("conversation_sessions.id", ondelete="CASCADE"), nullable=False)
+    role: Mapped[str] = mapped_column(String(10), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    session: Mapped["ConversationSession"] = relationship(back_populates="messages")
