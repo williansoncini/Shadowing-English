@@ -31,6 +31,7 @@ async def get_settings(db: AsyncSession = Depends(get_db)):
         tts_expressive=s.tts_expressive,
         display_mode=s.display_mode,
         display_count=s.display_count,
+        writing_submit_mode=s.writing_submit_mode,
         target_language=s.target_language,
         translation_provider=s.translation_provider,
     )
@@ -63,6 +64,8 @@ async def update_settings(body: UserSettingsUpdate, db: AsyncSession = Depends(g
         s.display_mode = body.display_mode
     if body.display_count is not None:
         s.display_count = body.display_count
+    if body.writing_submit_mode is not None:
+        s.writing_submit_mode = body.writing_submit_mode
     if body.target_language is not None:
         s.target_language = body.target_language
     if body.translation_provider is not None:
@@ -82,6 +85,7 @@ async def update_settings(body: UserSettingsUpdate, db: AsyncSession = Depends(g
         tts_expressive=s.tts_expressive,
         display_mode=s.display_mode,
         display_count=s.display_count,
+        writing_submit_mode=s.writing_submit_mode,
         target_language=s.target_language,
         translation_provider=s.translation_provider,
     )

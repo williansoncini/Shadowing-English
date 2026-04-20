@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { getExerciseBatch, checkExerciseItem } from "../../api/client";
+import { useEffect, useRef, useState } from "react";
+import { checkExerciseItem, getExerciseBatch, getReinforcementBatch, getSettings } from "../../api/client";
 import { GRAMMAR_TOPICS, type ExerciseItem, type ExerciseItemFeedback, type ExerciseType } from "../../types";
 
 type LocalExercise = ExerciseItem & {
@@ -32,7 +32,11 @@ export default function GrammarExercise() {
   const [exerciseTypes, setExerciseTypes] = useState<ExerciseType[]>(["writing", "autocomplete", "multiple_choice"]);
   const [items, setItems] = useState<LocalExercise[]>([]);
   const [loading, setLoading] = useState(false);
+  const [reinforcementLoading, setReinforcementLoading] = useState(false);
   const [error, setError] = useState("");
+  const [submitMode, setSubmitMode] = useState<"enter" | "ctrl_enter">("enter");
+  const [reinforcementSummary, setReinforcementSummary] = useState<{ topic: string; mistakes: number }[]>([]);
+  const [reinforcementPoolSize, setReinforcementPoolSize] = useState<number | null>(null);
   const [sessionXp, setSessionXp] = useState(0);
   const [stats, setStats] = useState<ExerciseStats>({
     totalXp: 0,
@@ -41,6 +45,13 @@ export default function GrammarExercise() {
     completedItems: 0,
     perfectItems: 0,
   });
+  const itemsRef = useRef<LocalExercise[]>([]);
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const inputRefs = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | null>>({});
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   useEffect(() => {
     try {
@@ -57,6 +68,16 @@ export default function GrammarExercise() {
     } catch {
       // Ignore malformed local stats and keep defaults.
     }
+  }, []);
+
+  useEffect(() => {
+    getSettings()
+      .then((settings) => {
+        setSubmitMode(settings.writing_submit_mode ?? "enter");
+      })
+      .catch(() => {
+        setSubmitMode("enter");
+      });
   }, []);
 
   const updateStats = (updater: (prev: ExerciseStats) => ExerciseStats) => {
@@ -90,6 +111,8 @@ export default function GrammarExercise() {
     setError("");
     setItems([]);
     setSessionXp(0);
+    setReinforcementSummary([]);
+    setReinforcementPoolSize(null);
     try {
       const batch = await getExerciseBatch({
         topic: selectedTopic,
@@ -111,19 +134,75 @@ export default function GrammarExercise() {
     }
   };
 
+  const handleGenerateReinforcement = async () => {
+    if (reinforcementLoading || loading || exerciseTypes.length === 0) return;
+    setReinforcementLoading(true);
+    setError("");
+    setItems([]);
+    setSessionXp(0);
+
+    try {
+      const batch = await getReinforcementBatch({
+        count,
+        exercise_types: exerciseTypes,
+      });
+      const mapped: LocalExercise[] = batch.items.map((item) => ({
+        ...item,
+        userAnswer: "",
+        checking: false,
+        detailed: false,
+        rewarded: false,
+      }));
+      setItems(mapped);
+      setSelectedTopic(batch.topic === "General Grammar" ? null : batch.topic);
+      setReinforcementSummary(batch.summary);
+      setReinforcementPoolSize(batch.error_pool_size);
+    } catch (e: unknown) {
+      setError((e as Error).message);
+    } finally {
+      setReinforcementLoading(false);
+    }
+  };
+
   const updateItem = (id: string, patch: Partial<LocalExercise>) => {
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
   };
 
-  const handleCheck = async (item: LocalExercise, detailLevel: "short" | "detailed" = "short") => {
-    if (!item.userAnswer.trim() || item.checking) return;
+  const focusNextExercise = (currentId: string) => {
+    const all = itemsRef.current;
+    const currentIndex = all.findIndex((item) => item.id === currentId);
+    if (currentIndex < 0) return;
+
+    const nextPending = all.slice(currentIndex + 1).find((item) => !item.feedback);
+    const fallback = all[currentIndex + 1];
+    const target = nextPending ?? fallback;
+    if (!target) return;
+
+    cardRefs.current[target.id]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => {
+      inputRefs.current[target.id]?.focus();
+    }, 120);
+  };
+
+  const handleCheck = async (
+    item: LocalExercise,
+    detailLevel: "short" | "detailed" = "short",
+    answerOverride?: string
+  ) => {
+    const answer = (answerOverride ?? item.userAnswer).trim();
+    if (!answer || item.checking) return;
+    if (answerOverride !== undefined && answerOverride !== item.userAnswer) {
+      updateItem(item.id, { userAnswer: answerOverride });
+    }
+
     updateItem(item.id, { checking: true });
     setError("");
     try {
       const feedback = await checkExerciseItem({
         exercise_type: item.exercise_type,
         prompt: item.prompt,
-        user_answer: item.userAnswer.trim(),
+        topic: selectedTopic,
+        user_answer: answer,
         solution: item.solution ?? undefined,
         detail_level: detailLevel,
         feedback_language: "mixed",
@@ -151,10 +230,30 @@ export default function GrammarExercise() {
         detailed: detailLevel === "detailed",
         rewarded: item.rewarded || isFirstReward,
       });
+
+      if (detailLevel === "short") {
+        focusNextExercise(item.id);
+      }
     } catch (e: unknown) {
       setError((e as Error).message);
     } finally {
       updateItem(item.id, { checking: false });
+    }
+  };
+
+  const handleWritingKeyDown = (
+    e: React.KeyboardEvent<HTMLTextAreaElement>,
+    item: LocalExercise
+  ) => {
+    if (item.checking) return;
+
+    const isSubmitByEnter = submitMode === "enter" && e.key === "Enter" && !e.shiftKey;
+    const isSubmitByCtrlEnter =
+      submitMode === "ctrl_enter" && e.key === "Enter" && (e.ctrlKey || e.metaKey);
+
+    if (isSubmitByEnter || isSubmitByCtrlEnter) {
+      e.preventDefault();
+      void handleCheck(item, "short", e.currentTarget.value);
     }
   };
 
@@ -311,7 +410,26 @@ export default function GrammarExercise() {
         >
           {loading ? "Generating..." : "Generate set"}
         </button>
+
+        <button
+          onClick={handleGenerateReinforcement}
+          disabled={reinforcementLoading || loading || exerciseTypes.length === 0}
+          className="bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 dark:disabled:bg-gray-700 text-white rounded-lg px-5 py-2 text-sm font-medium transition-colors"
+        >
+          {reinforcementLoading ? "Building reinforcement..." : "Generate reinforcement"}
+        </button>
       </div>
+
+      {(reinforcementPoolSize ?? 0) > 0 && reinforcementSummary.length > 0 && (
+        <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
+          <div className="font-medium mb-1">
+            Reinforcement mode loaded from {reinforcementPoolSize} recent mistakes.
+          </div>
+          <div className="text-xs">
+            {reinforcementSummary.map((item) => `${item.topic} (${item.mistakes})`).join(" • ")}
+          </div>
+        </div>
+      )}
 
       {error && (
         <p className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 rounded-lg px-4 py-3">
@@ -341,11 +459,22 @@ export default function GrammarExercise() {
       {items.length > 0 && (
         <div className="space-y-6">
           {items.map((item, idx) => (
-            <div key={item.id} className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-5">
+            <div
+              key={item.id}
+              ref={(el) => {
+                cardRefs.current[item.id] = el;
+              }}
+              className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-5"
+            >
               <div className="flex items-center justify-between mb-2">
                 <div className="text-xs text-gray-400">Exercise {idx + 1}</div>
-                <div className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                  {EXERCISE_TYPE_LABELS[item.exercise_type]}
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300 uppercase tracking-wide">
+                    {item.difficulty}
+                  </span>
+                  <div className="text-xs font-medium text-blue-600 dark:text-blue-400">
+                    {EXERCISE_TYPE_LABELS[item.exercise_type]}
+                  </div>
                 </div>
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-300 mb-2">{item.instructions}</p>
@@ -353,6 +482,9 @@ export default function GrammarExercise() {
                 <p className="text-sm text-gray-800 dark:text-gray-100 whitespace-pre-wrap">
                   {item.prompt}
                 </p>
+                {item.explanation && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">Hint: {item.explanation}</p>
+                )}
               </div>
 
               {item.exercise_type === "multiple_choice" && (
@@ -360,7 +492,10 @@ export default function GrammarExercise() {
                   {item.choices.map((choice) => (
                     <button
                       key={choice}
-                      onClick={() => updateItem(item.id, { userAnswer: choice })}
+                      onClick={() => {
+                        updateItem(item.id, { userAnswer: choice });
+                        void handleCheck(item, "short", choice);
+                      }}
                       className={`text-sm px-3 py-2 rounded-lg border transition ${
                         item.userAnswer === choice
                           ? "bg-blue-600 text-white border-blue-600"
@@ -375,8 +510,17 @@ export default function GrammarExercise() {
 
               {item.exercise_type === "autocomplete" && (
                 <input
+                  ref={(el) => {
+                    inputRefs.current[item.id] = el;
+                  }}
                   value={item.userAnswer}
                   onChange={(e) => updateItem(item.id, { userAnswer: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !item.checking) {
+                      e.preventDefault();
+                      void handleCheck(item, "short", e.currentTarget.value);
+                    }
+                  }}
                   placeholder="Type the missing words..."
                   className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
@@ -384,8 +528,12 @@ export default function GrammarExercise() {
 
               {item.exercise_type === "writing" && (
                 <textarea
+                  ref={(el) => {
+                    inputRefs.current[item.id] = el;
+                  }}
                   value={item.userAnswer}
                   onChange={(e) => updateItem(item.id, { userAnswer: e.target.value })}
+                  onKeyDown={(e) => handleWritingKeyDown(e, item)}
                   rows={4}
                   placeholder="Write 1-2 short sentences..."
                   className="w-full resize-none rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-4 py-3 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -404,6 +552,14 @@ export default function GrammarExercise() {
                   {item.checking ? "Checking..." : "Check"}
                 </button>
               </div>
+
+              {item.exercise_type === "writing" && (
+                <p className="mt-2 text-[11px] text-gray-400">
+                  {submitMode === "enter"
+                    ? "Shortcut: Enter submits, Shift+Enter adds new line"
+                    : "Shortcut: Ctrl/Cmd+Enter submits"}
+                </p>
+              )}
 
               {item.feedback && (
                 <div className="mt-4 space-y-3">
@@ -439,6 +595,12 @@ export default function GrammarExercise() {
                   {item.feedback.details && (
                     <div className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                       {item.feedback.details}
+                    </div>
+                  )}
+
+                  {item.feedback.grammar_rule_applied && (
+                    <div className="text-xs text-indigo-500 dark:text-indigo-300">
+                      Rule: {item.feedback.grammar_rule_applied}
                     </div>
                   )}
 

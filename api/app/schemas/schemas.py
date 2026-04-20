@@ -135,6 +135,7 @@ class UserSettingsOut(BaseModel):
     tts_expressive: bool
     display_mode: str
     display_count: int
+    writing_submit_mode: str
     target_language: str
     translation_provider: str
 
@@ -151,6 +152,7 @@ class UserSettingsUpdate(BaseModel):
     tts_expressive: bool | None = None
     display_mode: str | None = None
     display_count: int | None = Field(None, ge=1, le=50)
+    writing_submit_mode: str | None = Field(None, pattern=r"^(enter|ctrl_enter)$")
     target_language: str | None = None
     translation_provider: str | None = None
 
@@ -213,6 +215,8 @@ class GrammarExerciseOut(BaseModel):
     instructions: str
     prompt: str
     hints: list[str] = []
+    answer_key: str = ""
+    explanation_note: str = ""
 
 
 class ExerciseCheckRequest(BaseModel):
@@ -249,6 +253,8 @@ class ExerciseItemOut(BaseModel):
     prompt: str
     choices: list[str] = []
     solution: str | None = None
+    explanation: str = ""
+    difficulty: str = Field("medium", pattern=r"^(easy|medium|hard)$")
 
 
 class ExerciseBatchOut(BaseModel):
@@ -259,6 +265,7 @@ class ExerciseBatchOut(BaseModel):
 
 class ExerciseItemCheckRequest(BaseModel):
     exercise_type: str = Field(..., pattern=r"^(writing|autocomplete|multiple_choice)$")
+    topic: str | None = Field(None, max_length=100)
     prompt: str = Field(..., min_length=5, max_length=2000)
     user_answer: str = Field(..., min_length=1, max_length=5000)
     solution: str | None = None
@@ -273,4 +280,44 @@ class ExerciseItemFeedbackOut(BaseModel):
     feedback: str
     hint: str = ""
     corrected_answer: str = ""
+    grammar_rule_applied: str = ""
     details: str = ""
+
+
+class WritingAttemptOut(BaseModel):
+    id: uuid.UUID
+    session_key: str
+    session_type: str
+    exercise_type: str | None = None
+    grammar_topic: str | None = None
+    score: int | None = None
+    is_correct: bool | None = None
+    accepted_for_progress: bool | None = None
+    error_types: str | None = None
+    user_answer: str | None = None
+    expected_answer: str | None = None
+    corrected_answer: str | None = None
+    created_at: datetime
+
+
+class WritingHistoryOut(BaseModel):
+    items: list[WritingAttemptOut]
+    total: int
+
+
+class ReinforcementSummaryOut(BaseModel):
+    topic: str
+    mistakes: int
+
+
+class ReinforcementRequest(BaseModel):
+    count: int = Field(12, ge=6, le=20)
+    exercise_types: list[str] = Field(default=["writing", "autocomplete", "multiple_choice"], min_length=1, max_length=3)
+
+
+class ReinforcementBatchOut(BaseModel):
+    topic: str
+    items: list[ExerciseItemOut]
+    total: int
+    error_pool_size: int
+    summary: list[ReinforcementSummaryOut] = []

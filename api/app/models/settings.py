@@ -17,6 +17,7 @@ class UserSettings(Base):
     tts_speed: Mapped[float] = mapped_column(Float, default=1.0)
     display_mode: Mapped[str] = mapped_column(String(20), default="paragraphs")
     display_count: Mapped[int] = mapped_column(Integer, default=5)
+    writing_submit_mode: Mapped[str] = mapped_column(String(20), default="enter")
     target_language: Mapped[str] = mapped_column(String(10), default="pt-BR")
     translation_provider: Mapped[str] = mapped_column(String(20), default="openai")
     segment_pause: Mapped[float] = mapped_column(Float, default=0.5)

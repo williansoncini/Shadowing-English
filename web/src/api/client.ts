@@ -220,6 +220,8 @@ export const getExerciseBatch = (data: { topic?: string | null; count: number; e
       prompt: string;
       choices: string[];
       solution: string | null;
+      explanation: string;
+      difficulty: "easy" | "medium" | "hard";
     }[];
     total: number;
   }>("/writing/exercises/batch", {
@@ -229,6 +231,7 @@ export const getExerciseBatch = (data: { topic?: string | null; count: number; e
 
 export const checkExerciseItem = (data: {
   exercise_type: "writing" | "autocomplete" | "multiple_choice";
+  topic?: string | null;
   prompt: string;
   user_answer: string;
   solution?: string | null;
@@ -242,8 +245,33 @@ export const checkExerciseItem = (data: {
     feedback: string;
     hint: string;
     corrected_answer: string;
+    grammar_rule_applied: string;
     details: string;
   }>("/writing/exercises/check", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
+export const getReinforcementBatch = (data: {
+  count: number;
+  exercise_types: string[];
+}) =>
+  request<{
+    topic: string;
+    items: {
+      id: string;
+      exercise_type: "writing" | "autocomplete" | "multiple_choice";
+      instructions: string;
+      prompt: string;
+      choices: string[];
+      solution: string | null;
+      explanation: string;
+      difficulty: "easy" | "medium" | "hard";
+    }[];
+    total: number;
+    error_pool_size: number;
+    summary: { topic: string; mistakes: number }[];
+  }>("/writing/reinforce", {
     method: "POST",
     body: JSON.stringify(data),
   });

@@ -46,6 +46,7 @@ export interface UserSettings {
   tts_expressive: boolean;
   display_mode: string;
   display_count: number;
+  writing_submit_mode: "enter" | "ctrl_enter";
   target_language: string;
   translation_provider: string;
 }
@@ -60,6 +61,7 @@ export interface UserSettingsUpdate {
   tts_expressive?: boolean;
   display_mode?: string;
   display_count?: number;
+  writing_submit_mode?: "enter" | "ctrl_enter";
   target_language?: string;
   translation_provider?: string;
 }
@@ -189,6 +191,8 @@ export interface GrammarExercise {
   instructions: string;
   prompt: string;
   hints: string[];
+  answer_key: string;
+  explanation_note: string;
 }
 
 export interface ExerciseFeedback {
@@ -215,6 +219,8 @@ export interface ExerciseItem {
   prompt: string;
   choices: string[];
   solution: string | null;
+  explanation: string;
+  difficulty: "easy" | "medium" | "hard";
 }
 
 export interface ExerciseBatch {
@@ -230,5 +236,19 @@ export interface ExerciseItemFeedback {
   feedback: string;
   hint: string;
   corrected_answer: string;
+  grammar_rule_applied: string;
   details: string;
+}
+
+export interface ReinforcementSummary {
+  topic: string;
+  mistakes: number;
+}
+
+export interface ReinforcementBatch {
+  topic: string;
+  items: ExerciseItem[];
+  total: number;
+  error_pool_size: number;
+  summary: ReinforcementSummary[];
 }

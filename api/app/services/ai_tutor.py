@@ -22,10 +22,10 @@ VOICE STYLE RULES:
 - Most replies should end with an open question that keeps the student talking.
 
 Return ONLY a JSON object with this structure:
-{
+{{
     "reply": "<your spoken reply>",
     "suggestions": ["<short topic or question>", "<short topic or question>", "<short topic or question>"]
-}
+}}
 """
 
 DOCUMENT_CONTEXT_TEMPLATE = """The student just finished a Shadowing training session with a text titled "{title}".
@@ -42,9 +42,9 @@ Start by warmly welcoming them and asking how they're feeling today in English, 
 SUMMARY_PROMPT = """You summarize a conversation between a student and an English tutor.
 
 Return ONLY a JSON object:
-{
+{{
     "summary": "<short memory of key facts, preferences, and context to continue the conversation>"
-}
+}}
 
 Rules:
 - Keep it short (max 8 sentences).

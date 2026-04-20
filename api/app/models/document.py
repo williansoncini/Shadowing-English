@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -89,3 +89,26 @@ class ConversationMessage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     session: Mapped["ConversationSession"] = relationship(back_populates="messages")
+
+
+class WritingSession(Base):
+    __tablename__ = "writing_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    session_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    session_type: Mapped[str] = mapped_column(String(20), nullable=False)  # free | grammar
+    exercise_type: Mapped[str | None] = mapped_column(String(30))
+    grammar_topic: Mapped[str | None] = mapped_column(String(100))
+    exercise_prompt: Mapped[str | None] = mapped_column(Text)
+    user_text: Mapped[str] = mapped_column(Text, nullable=False)
+    expected_answer: Mapped[str | None] = mapped_column(Text)
+    user_answer: Mapped[str | None] = mapped_column(Text)
+    ai_feedback: Mapped[str] = mapped_column(Text, nullable=False)
+    score: Mapped[int | None] = mapped_column(Integer)
+    is_correct: Mapped[bool | None] = mapped_column(Boolean)
+    accepted_for_progress: Mapped[bool | None] = mapped_column(Boolean)
+    error_types: Mapped[str | None] = mapped_column(String(500))
+    corrected_answer: Mapped[str | None] = mapped_column(Text)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

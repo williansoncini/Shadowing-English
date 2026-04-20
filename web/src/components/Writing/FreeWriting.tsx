@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { checkWriting } from "../../api/client";
+import { useEffect, useState } from "react";
+import { checkWriting, getSettings } from "../../api/client";
 
 interface WritingError {
   original: string;
@@ -20,6 +20,17 @@ export default function FreeWriting() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<FeedbackResult | null>(null);
+  const [submitMode, setSubmitMode] = useState<"enter" | "ctrl_enter">("enter");
+
+  useEffect(() => {
+    getSettings()
+      .then((settings) => {
+        setSubmitMode(settings.writing_submit_mode ?? "enter");
+      })
+      .catch(() => {
+        setSubmitMode("enter");
+      });
+  }, []);
 
   const handleCheck = async () => {
     if (!text.trim() || loading) return;
@@ -49,6 +60,19 @@ export default function FreeWriting() {
     return "Needs work";
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (loading) return;
+
+    const isSubmitByEnter = submitMode === "enter" && e.key === "Enter" && !e.shiftKey;
+    const isSubmitByCtrlEnter =
+      submitMode === "ctrl_enter" && e.key === "Enter" && (e.ctrlKey || e.metaKey);
+
+    if (isSubmitByEnter || isSubmitByCtrlEnter) {
+      e.preventDefault();
+      void handleCheck();
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -65,13 +89,16 @@ export default function FreeWriting() {
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={handleKeyDown}
           disabled={loading}
           placeholder="Start writing here... (e.g., 'Yesterday I went to the store and buyed some apples...')"
           rows={7}
           className="w-full resize-none rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 px-4 py-3 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500 transition disabled:opacity-50"
         />
         <div className="flex items-center justify-between mt-2">
-          <span className="text-xs text-gray-400">{text.length} characters</span>
+          <span className="text-xs text-gray-400">
+            {text.length} characters • {submitMode === "enter" ? "Enter to submit, Shift+Enter for new line" : "Ctrl/Cmd+Enter to submit"}
+          </span>
           <button
             onClick={handleCheck}
             disabled={loading || text.trim().length < 10}
