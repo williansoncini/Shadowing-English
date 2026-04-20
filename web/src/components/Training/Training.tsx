@@ -127,6 +127,7 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef(false);
   const timerRef = useRef<number | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
   const segmentRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const ttsCacheRef = useRef<Map<string, string>>(new Map());
   const playingRef = useRef(false);
@@ -146,6 +147,13 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
 
   const clearTimer = () => {
     if (timerRef.current !== null) { clearInterval(timerRef.current); timerRef.current = null; }
+  };
+
+  const clearSaveTimer = () => {
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
   };
 
   const clearTtsCache = () => {
@@ -309,7 +317,7 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
   }, [language]);
 
   useEffect(() => {
-    return () => { clearTimer(); clearTtsCache(); };
+    return () => { clearTimer(); clearSaveTimer(); clearTtsCache(); };
   }, []);
 
   // ---------- Keyboard shortcuts ----------
@@ -356,6 +364,38 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
   const saveProgress = async (position: number) => {
     try { await updateTrainingSession(documentId, position); } catch {}
   };
+
+  const scheduleProgressSave = (position: number) => {
+    clearSaveTimer();
+    saveTimerRef.current = window.setTimeout(() => {
+      saveProgress(position);
+    }, 700);
+  };
+
+  useEffect(() => {
+    if (loading) return;
+    scheduleProgressSave(resumeIndexRef.current);
+  }, [resumeIndex, loading]);
+
+  useEffect(() => {
+    const persistBeforeUnload = () => {
+      fetch(`/api/training/${documentId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ last_segment_position: resumeIndexRef.current }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+
+    window.addEventListener("beforeunload", persistBeforeUnload);
+    return () => window.removeEventListener("beforeunload", persistBeforeUnload);
+  }, [documentId]);
+
+  useEffect(() => {
+    return () => {
+      saveProgress(resumeIndexRef.current);
+    };
+  }, [documentId]);
 
   const stopPlayback = () => {
     // Use refs — state values are stale inside keyboard-handler closures
@@ -472,9 +512,10 @@ export default function Training({ documentId, targetLanguage, ttsVoice, ttsSpee
     audioRef.current = null;
 
     if (!abortRef.current) {
-      resumeIndexRef.current = 0;
-      setResumeIndex(0);
-      saveProgress(0);
+      const finalIndex = Math.max(0, segments.length - 1);
+      resumeIndexRef.current = finalIndex;
+      setResumeIndex(finalIndex);
+      saveProgress(finalIndex);
     }
   };
 

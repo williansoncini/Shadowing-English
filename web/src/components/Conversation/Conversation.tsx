@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { sendConversationMessage, textToSpeech, transcribeAudio } from "../../api/client";
+import { getConversationHistory, sendConversationMessage, textToSpeech, transcribeAudio } from "../../api/client";
 
 interface Message {
   role: "user" | "assistant";
@@ -33,10 +33,10 @@ function getSupportedMimeType(): string {
 
 const StatusLabel: Record<Status, string> = {
   idle: "Tap the mic to speak",
-  recording: "Listening… tap again to stop",
-  transcribing: "Processing your voice…",
-  thinking: "Sam is thinking… tap mic to interrupt",
-  speaking: "Sam is speaking… tap mic to interrupt",
+  recording: "Listening... tap again to stop",
+  transcribing: "Processing your voice...",
+  thinking: "Sam is thinking... tap mic to interrupt",
+  speaking: "Sam is speaking... tap mic to interrupt",
 };
 
 export default function Conversation({ documentId, documentTitle, ttsVoice = "alloy", ttsSpeed = 1.0 }: Props) {
@@ -45,6 +45,7 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
   const [error, setError] = useState("");
   const [muted, setMuted] = useState(false);
   const [micDenied, setMicDenied] = useState(false);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<Message[]>([]);
@@ -56,41 +57,49 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
   const chunksRef = useRef<Blob[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  // Monotonically increasing counter — increment to cancel any in-flight TTS fetch or playback
   const playIdRef = useRef(0);
 
-  // Keep refs in sync
-  useEffect(() => { mutedRef.current = muted; }, [muted]);
-  useEffect(() => { ttsVoiceRef.current = ttsVoice; }, [ttsVoice]);
-  useEffect(() => { ttsSpeedRef.current = ttsSpeed; }, [ttsSpeed]);
+  useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
+
+  useEffect(() => {
+    ttsVoiceRef.current = ttsVoice;
+  }, [ttsVoice]);
+
+  useEffect(() => {
+    ttsSpeedRef.current = ttsSpeed;
+  }, [ttsSpeed]);
 
   const scrollToBottom = () => bottomRef.current?.scrollIntoView({ behavior: "smooth" });
 
   const playTts = useCallback(async (text: string) => {
     if (mutedRef.current) return;
-    // Capture this invocation's ID — if it changes before we finish, bail out
+
     const myId = ++playIdRef.current;
     setStatus("speaking");
+
     try {
       const blob = await textToSpeech(text, ttsVoiceRef.current, ttsSpeedRef.current);
-      // Another playTts/interrupt happened while we were fetching — discard this audio
       if (playIdRef.current !== myId) return;
+
       const url = URL.createObjectURL(blob);
       if (audioRef.current) {
         audioRef.current.pause();
         URL.revokeObjectURL(audioRef.current.src);
       }
+
       const audio = new Audio(url);
       audioRef.current = audio;
+
       await new Promise<void>((resolve) => {
         audio.onended = () => resolve();
         audio.onerror = () => resolve();
         audio.play().catch(() => resolve());
       });
     } catch {
-      // TTS failure is non-fatal — just proceed
+      // TTS failure is non-fatal.
     } finally {
-      // Only reset status if we're still the active TTS call
       if (playIdRef.current === myId) {
         setStatus("idle");
       }
@@ -98,92 +107,141 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
   }, []);
 
   const replayMessage = useCallback(async (text: string) => {
-    // Use the same cancellation guard as playTts
     const myId = ++playIdRef.current;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
     }
+
     setStatus("speaking");
+
     try {
       const blob = await textToSpeech(text, ttsVoiceRef.current, ttsSpeedRef.current);
       if (playIdRef.current !== myId) return;
+
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audioRef.current = audio;
+
       await new Promise<void>((resolve) => {
         audio.onended = () => resolve();
         audio.onerror = () => resolve();
         audio.play().catch(() => resolve());
       });
     } catch {
-      // non-fatal
+      // Non-fatal.
     } finally {
       if (playIdRef.current === myId) setStatus("idle");
     }
   }, []);
 
-  const sendToAI = useCallback(async (userText: string) => {
-    const userMsg: Message = { role: "user", content: userText };
-    const updated = [...messagesRef.current, userMsg];
-    messagesRef.current = updated;
-    setMessages([...updated]);
-    setError("");
-    setStatus("thinking");
+  const sendToAI = useCallback(
+    async (userText: string) => {
+      const userMsg: Message = { role: "user", content: userText };
+      const updated = [...messagesRef.current, userMsg];
+      messagesRef.current = updated;
+      setMessages([...updated]);
+      setError("");
+      setStatus("thinking");
+      setSuggestions([]);
 
-    try {
-      const res = await sendConversationMessage(
-        updated.map((m) => ({ role: m.role, content: m.content })),
-        documentId
-      );
-      const aiMsg: Message = { role: "assistant", content: res.response };
-      const final = [...updated, aiMsg];
-      messagesRef.current = final;
-      setMessages([...final]);
-      await playTts(res.response);
-    } catch (e: unknown) {
-      setError((e as Error).message);
-      setStatus("idle");
-    }
-  }, [documentId, playTts]);
+      try {
+        const res = await sendConversationMessage(userText, documentId);
+        const aiMsg: Message = { role: "assistant", content: res.response };
+        const final = [...updated, aiMsg];
+        messagesRef.current = final;
+        setMessages([...final]);
+        setSuggestions(res.suggestions || []);
+        await playTts(res.response);
+      } catch (e: unknown) {
+        setError((e as Error).message);
+        setStatus("idle");
+      }
+    },
+    [documentId, playTts]
+  );
 
-  // Use a local greeting (no API/TTS) to avoid duplicate startup audio in StrictMode.
-  // This still gives context and lets the user start speaking immediately.
   useEffect(() => {
+    let mounted = true;
     const key = documentId ?? LOCAL_GREETING_KEY;
     const cached = localGreetingCache.get(key);
-    const greeting = cached ?? {
-      role: "assistant" as const,
-      content: documentTitle
-        ? `Hi! I am Sam. Tap the mic and tell me what you thought about "${documentTitle}".`
-        : "Hi! I am Sam. Tap the mic and tell me what you practiced today.",
-    };
 
-    if (!cached) {
-      localGreetingCache.set(key, greeting);
-    }
+    getConversationHistory(documentId)
+      .then((history) => {
+        if (!mounted) return;
+
+        if (history.messages.length > 0) {
+          messagesRef.current = history.messages as Message[];
+          setMessages(history.messages as Message[]);
+          setStatus("idle");
+          return;
+        }
+
+        const greeting =
+          cached ??
+          ({
+            role: "assistant" as const,
+            content: documentTitle
+              ? `Hi! I am Sam. Tap the mic and tell me what you thought about "${documentTitle}".`
+              : "Hi! I am Sam. Tap the mic and tell me what you practiced today.",
+          } as Message);
+
+        if (!cached) {
+          localGreetingCache.set(key, greeting);
+        }
+
+        messagesRef.current = [greeting];
+        setMessages([greeting]);
+        setStatus("idle");
+      })
+      .catch(() => {
+        if (!mounted) return;
+
+        const greeting =
+          cached ??
+          ({
+            role: "assistant" as const,
+            content: documentTitle
+              ? `Hi! I am Sam. Tap the mic and tell me what you thought about "${documentTitle}".`
+              : "Hi! I am Sam. Tap the mic and tell me what you practiced today.",
+          } as Message);
+
+        if (!cached) {
+          localGreetingCache.set(key, greeting);
+        }
+
+        messagesRef.current = [greeting];
+        setMessages([greeting]);
+        setStatus("idle");
+      });
 
     setError("");
-    messagesRef.current = [greeting];
-    setMessages([greeting]);
-    setStatus("idle");
 
     return () => {
-      // Cancel any in-flight TTS fetch or playback from this effect run
+      mounted = false;
       playIdRef.current++;
-      if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
-      if (streamRef.current) { streamRef.current.getTracks().forEach((t) => t.stop()); streamRef.current = null; }
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
     };
   }, [documentId, documentTitle]);
 
-  useEffect(() => { scrollToBottom(); }, [messages, status]);
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, status]);
 
   const startRecording = useCallback(async () => {
     if (recordingStartInProgressRef.current) return;
     if (recorderRef.current?.state === "recording") return;
+
     recordingStartInProgressRef.current = true;
     setError("");
-    // Invalidate any in-flight TTS fetch or playback
+
     playIdRef.current++;
     if (audioRef.current) {
       audioRef.current.pause();
@@ -203,11 +261,9 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
     let recorder: MediaRecorder;
     try {
       const mimeType = getSupportedMimeType();
-      recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     } catch {
-      stream.getTracks().forEach((t) => t.stop());
+      stream.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       recordingStartInProgressRef.current = false;
       setError("Your browser does not support microphone recording for this app.");
@@ -218,12 +274,12 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
     recorderRef.current = recorder;
     chunksRef.current = [];
 
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) chunksRef.current.push(e.data);
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunksRef.current.push(event.data);
     };
 
     recorder.onstop = async () => {
-      stream.getTracks().forEach((t) => t.stop());
+      stream.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       recordingStartInProgressRef.current = false;
 
@@ -248,13 +304,14 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
     try {
       recorder.start();
     } catch {
-      stream.getTracks().forEach((t) => t.stop());
+      stream.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       recordingStartInProgressRef.current = false;
       setError("Could not start recording. Please try again.");
       setStatus("idle");
       return;
     }
+
     setStatus("recording");
     recordingStartInProgressRef.current = false;
   }, [sendToAI]);
@@ -269,12 +326,13 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
     if (status === "recording") {
       stopRecording();
     } else if (status === "transcribing") {
-      // Can't interrupt Whisper mid-transcription — ignore
       return;
     } else {
-      // idle, thinking, speaking — cancel any current operation and start recording
       playIdRef.current++;
-      if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
       startRecording();
     }
   };
@@ -284,16 +342,11 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
 
   return (
     <div className="flex flex-col h-full min-h-[520px]">
-      {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
-            Speaking Practice
-          </h2>
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">Speaking Practice</h2>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            {documentTitle
-              ? `Talk to Sam about "${documentTitle}"`
-              : "Have a spoken conversation with Sam, your AI tutor"}
+            {documentTitle ? `Talk to Sam about "${documentTitle}"` : "Have a spoken conversation with Sam, your AI tutor"}
           </p>
         </div>
         <button
@@ -303,15 +356,22 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
         >
           {muted ? (
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+              />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
             </svg>
           ) : (
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M15.536 8.464a5 5 0 010 7.072M12 6v12m-3.536-9.536a5 5 0 000 7.072M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15.536 8.464a5 5 0 010 7.072M12 6v12m-3.536-9.536a5 5 0 000 7.072M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+              />
             </svg>
           )}
         </button>
@@ -323,7 +383,6 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
         </div>
       )}
 
-      {/* Chat history */}
       <div className="flex-1 overflow-y-auto space-y-4 pb-4 pr-1" style={{ maxHeight: 340 }}>
         {messages.map((msg, i) => (
           <div key={i} className={`flex items-end gap-2 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
@@ -377,21 +436,28 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
 
         {error && (
           <div className="text-center">
-            <p className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 rounded-lg px-4 py-2 inline-block">
-              {error}
-            </p>
+            <p className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 rounded-lg px-4 py-2 inline-block">{error}</p>
           </div>
         )}
         <div ref={bottomRef} />
       </div>
 
-      {/* Mic button area */}
       <div className="flex flex-col items-center gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+        {suggestions.length > 0 && (
+          <div className="flex flex-wrap justify-center gap-2">
+            {suggestions.map((s, i) => (
+              <button
+                key={`${s}-${i}`}
+                onClick={() => sendToAI(s)}
+                className="text-xs px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-300 transition"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="relative">
-          {/* Animated ring for recording/speaking */}
-          {isActive && (
-            <span className="absolute inset-0 rounded-full animate-ping bg-blue-400 opacity-30" />
-          )}
+          {isActive && <span className="absolute inset-0 rounded-full animate-ping bg-blue-400 opacity-30" />}
           <button
             onClick={handleMicClick}
             disabled={isBusy}
@@ -409,30 +475,37 @@ export default function Conversation({ documentId, documentTitle, ttsVoice = "al
             }`}
           >
             {isBusy ? (
-              /* Spinner — only while transcribing */
               <svg className="w-8 h-8 text-gray-500 dark:text-gray-300 animate-spin" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
               </svg>
             ) : status === "recording" ? (
-              /* Stop icon */
               <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
                 <rect x="6" y="6" width="12" height="12" rx="2" />
               </svg>
             ) : (
-              /* Mic icon — for idle, thinking, speaking */
               <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4M12 3a4 4 0 014 4v4a4 4 0 01-8 0V7a4 4 0 014-4z" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4M12 3a4 4 0 014 4v4a4 4 0 01-8 0V7a4 4 0 014-4z"
+                />
               </svg>
             )}
           </button>
         </div>
-        <p className={`text-sm font-medium ${
-          status === "recording" ? "text-red-500" :
-          status === "speaking" ? "text-indigo-500" :
-          isBusy ? "text-gray-400" : "text-gray-500 dark:text-gray-400"
-        }`}>
+        <p
+          className={`text-sm font-medium ${
+            status === "recording"
+              ? "text-red-500"
+              : status === "speaking"
+                ? "text-indigo-500"
+                : isBusy
+                  ? "text-gray-400"
+                  : "text-gray-500 dark:text-gray-400"
+          }`}
+        >
           {StatusLabel[status]}
         </p>
       </div>

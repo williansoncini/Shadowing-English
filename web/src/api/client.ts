@@ -135,14 +135,18 @@ export const updateSettings = (data: UserSettingsUpdate) =>
   });
 
 // Conversation (AI Tutor)
-export const sendConversationMessage = (
-  messages: { role: string; content: string }[],
-  documentId?: string
-) =>
-  request<{ response: string }>("/conversation", {
+export const sendConversationMessage = (message: string, documentId?: string) =>
+  request<{ response: string; suggestions: string[] }>("/conversation", {
     method: "POST",
-    body: JSON.stringify({ document_id: documentId ?? null, messages }),
+    body: JSON.stringify({ document_id: documentId ?? null, message }),
   });
+
+export const getConversationHistory = (documentId?: string) => {
+  const params = documentId ? `?document_id=${encodeURIComponent(documentId)}` : "";
+  return request<{ document_id: string | null; summary: string; messages: { role: string; content: string }[] }>(
+    `/conversation/history${params}`
+  );
+};
 
 export const transcribeAudio = async (blob: Blob, mimeType: string): Promise<string> => {
   const ext = mimeType.includes("mp4")
@@ -204,4 +208,70 @@ export const checkExerciseAnswer = (
   }>("/writing/exercise/check", {
     method: "POST",
     body: JSON.stringify({ topic, exercise_prompt, user_answer }),
+  });
+
+export const getExerciseBatch = (data: { topic?: string | null; count: number; exercise_types: string[] }) =>
+  request<{
+    topic: string | null;
+    items: {
+      id: string;
+      exercise_type: "writing" | "autocomplete" | "multiple_choice";
+      instructions: string;
+      prompt: string;
+      choices: string[];
+      solution: string | null;
+      explanation: string;
+      difficulty: "easy" | "medium" | "hard";
+    }[];
+    total: number;
+  }>("/writing/exercises/batch", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
+export const checkExerciseItem = (data: {
+  exercise_type: "writing" | "autocomplete" | "multiple_choice";
+  topic?: string | null;
+  prompt: string;
+  user_answer: string;
+  solution?: string | null;
+  detail_level?: "short" | "detailed";
+  feedback_language?: "mixed" | "pt-BR" | "en" | "auto" | string;
+}) =>
+  request<{
+    score: number;
+    correct: boolean;
+    accepted_for_progress: boolean;
+    feedback: string;
+    hint: string;
+    corrected_answer: string;
+    grammar_rule_applied: string;
+    details: string;
+  }>("/writing/exercises/check", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
+export const getReinforcementBatch = (data: {
+  count: number;
+  exercise_types: string[];
+}) =>
+  request<{
+    topic: string;
+    items: {
+      id: string;
+      exercise_type: "writing" | "autocomplete" | "multiple_choice";
+      instructions: string;
+      prompt: string;
+      choices: string[];
+      solution: string | null;
+      explanation: string;
+      difficulty: "easy" | "medium" | "hard";
+    }[];
+    total: number;
+    error_pool_size: number;
+    summary: { topic: string; mistakes: number }[];
+  }>("/writing/reinforce", {
+    method: "POST",
+    body: JSON.stringify(data),
   });

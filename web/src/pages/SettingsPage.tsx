@@ -251,7 +251,21 @@ export default function SettingsPage() {
                 className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
               />
             </div>
+            <div>
+              <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">Writing submit shortcut</label>
+              <select
+                value={settings.writing_submit_mode}
+                onChange={(e) => save({ writing_submit_mode: e.target.value })}
+                className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
+              >
+                <option value="ctrl_enter">Ctrl/Cmd + Enter</option>
+                <option value="enter">Enter (Shift+Enter new line)</option>
+              </select>
+            </div>
           </div>
+          <p className="text-xs text-gray-400 dark:text-gray-500 mt-3">
+            This affects writing text areas in training and free writing.
+          </p>
         </section>
 
         {/* Language */}
