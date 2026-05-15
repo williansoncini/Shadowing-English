@@ -29,6 +29,13 @@ docker compose up --build
 # API docs: http://localhost:8000/docs
 ```
 
+## Environment Notes
+
+- `ENCRYPTION_KEY` is mandatory outside tests. The API now fails fast instead of generating a temporary key at runtime.
+- `CORS_ORIGINS` and `TRUSTED_HOSTS` are configurable allowlists for the public deployment surface.
+- `UPLOAD_DIR` defaults to `uploads`, which works both locally and inside the container (`/app/uploads`).
+- Keep `.env` local only. Commit only `.env.example`.
+
 ## Getting API Keys
 
 ### OpenAI API Key (required)
@@ -161,6 +168,38 @@ cd web && npm install && npm run dev
 ```
 
 The frontend proxies `/api` to `http://localhost:8000` via Vite config.
+
+## Testing
+
+```bash
+# Backend
+cd api && pytest -q
+
+# Frontend
+cd web && npm test
+cd web && npm run coverage
+cd web && npm run build
+```
+
+The repository now includes:
+
+- backend pytest coverage for settings encryption, security headers, document upload, and training progress
+- frontend Vitest coverage for home page loading, document list actions, and text upload flows
+- GitHub Actions CI for backend tests, frontend tests, and production build validation
+- CodeQL and Dependabot configuration for public-repo maintenance
+
+Coverage gates currently enforced in CI:
+
+- backend: minimum 45% on the API/router + config/encryption slice under pytest-cov
+- frontend: minimum 65% statements, 60% branches/functions, and 70% lines on the main tested UI surfaces under Vitest coverage
+
+## Public GitHub Checklist
+
+1. Enable branch protection on `main` and require the `CI` workflow to pass before merge.
+2. Enable GitHub private vulnerability reporting so reports land outside public issues.
+3. Store deployment-only secrets in GitHub Actions or hosting provider secrets, never in tracked files.
+4. Keep `.env.example` updated whenever a new required variable is introduced.
+5. Review Dependabot PRs and CodeQL alerts as part of normal maintenance.
 
 ## License
 
