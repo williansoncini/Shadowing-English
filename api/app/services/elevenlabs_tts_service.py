@@ -4,11 +4,12 @@ from pathlib import Path
 
 from elevenlabs import AsyncElevenLabs, VoiceSettings
 
+from app.config import settings
 from app.services.encryption import decrypt_value
 
 logger = logging.getLogger(__name__)
 
-CACHE_DIR = Path("/app/uploads/tts_cache")
+CACHE_DIR = Path(settings.upload_dir) / "tts_cache"
 
 # ElevenLabs speed range is 0.7–1.2 (values outside that range are clamped by the API)
 _MIN_SPEED = 0.7

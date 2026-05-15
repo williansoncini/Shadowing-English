@@ -8,9 +8,9 @@ _fernet: Fernet | None = None
 def _get_fernet() -> Fernet:
     global _fernet
     if _fernet is None:
-        key = settings.encryption_key
+        key = settings.encryption_key.strip()
         if not key:
-            key = Fernet.generate_key().decode()
+            raise RuntimeError("ENCRYPTION_KEY must be configured before encrypting secrets")
         _fernet = Fernet(key.encode() if isinstance(key, str) else key)
     return _fernet
 

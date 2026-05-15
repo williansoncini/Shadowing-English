@@ -4,9 +4,10 @@ from pathlib import Path
 
 from openai import AsyncOpenAI
 
+from app.config import settings
 from app.services.encryption import decrypt_value
 
-CACHE_DIR = Path("/app/uploads/tts_cache")
+CACHE_DIR = Path(settings.upload_dir) / "tts_cache"
 
 _HAPPY_WORDS = {
     "happy", "joy", "joyful", "wonderful", "amazing", "great", "love", "fantastic",
