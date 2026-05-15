@@ -177,6 +177,7 @@ cd api && pytest -q
 
 # Frontend
 cd web && npm test
+cd web && npm run coverage
 cd web && npm run build
 ```
 
@@ -186,6 +187,11 @@ The repository now includes:
 - frontend Vitest coverage for home page loading, document list actions, and text upload flows
 - GitHub Actions CI for backend tests, frontend tests, and production build validation
 - CodeQL and Dependabot configuration for public-repo maintenance
+
+Coverage gates currently enforced in CI:
+
+- backend: minimum 45% on the API/router + config/encryption slice under pytest-cov
+- frontend: minimum 65% statements, 60% branches/functions, and 70% lines on the main tested UI surfaces under Vitest coverage
 
 ## Public GitHub Checklist
 

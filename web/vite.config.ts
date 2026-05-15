@@ -8,6 +8,23 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     css: true,
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "html"],
+      include: [
+        "src/pages/**/*.tsx",
+        "src/components/DocumentList/**/*.tsx",
+        "src/components/Upload/**/*.tsx",
+        "src/components/Writing/**/*.tsx",
+        "src/components/WordPopover/**/*.tsx",
+      ],
+      thresholds: {
+        statements: 65,
+        branches: 60,
+        functions: 60,
+        lines: 70,
+      },
+    },
   },
   server: {
     host: "0.0.0.0",

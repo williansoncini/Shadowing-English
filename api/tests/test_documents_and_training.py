@@ -59,3 +59,46 @@ async def test_training_session_updates_progress_and_returns_totals(client):
     list_response = await client.get("/api/documents")
     assert list_response.status_code == 200
     assert list_response.json()[0]["progress"] == 1
+
+
+async def test_document_detail_segments_delete_and_training_defaults(client, db_session, create_text_document):
+    document, segments = await create_text_document(
+        text="First paragraph.\n\nSecond paragraph.",
+        title="CRUD doc",
+    )
+
+    detail = await client.get(f"/api/documents/{document.id}")
+    assert detail.status_code == 200
+    assert detail.json()["segment_count"] == 2
+
+    training = await client.get(f"/api/training/{document.id}")
+    assert training.status_code == 200
+    assert training.json()["last_segment_position"] == 0
+    assert training.json()["total_segments"] == 2
+
+    segments_response = await client.get(f"/api/documents/{document.id}/segments?offset=0&limit=1")
+    assert segments_response.status_code == 200
+    assert segments_response.json()["total"] == 2
+    assert len(segments_response.json()["segments"]) == 1
+    assert segments_response.json()["segments"][0]["id"] == segments[0].id
+
+    deleted = await client.delete(f"/api/documents/{document.id}")
+    assert deleted.status_code == 200
+    assert deleted.json() == {"ok": True}
+
+    not_found = await client.get(f"/api/documents/{document.id}")
+    assert not_found.status_code == 404
+
+
+async def test_upload_document_rejects_invalid_inputs(client):
+    empty = await client.post("/api/documents/upload")
+    assert empty.status_code == 400
+    assert "Provide a file or text" in empty.json()["detail"]
+
+    invalid_file = await client.post(
+        "/api/documents/upload",
+        data={"title": "Bad file"},
+        files={"file": ("notes.txt", b"plain text", "text/plain")},
+    )
+    assert invalid_file.status_code == 400
+    assert "Only PDF files are accepted" in invalid_file.json()["detail"]
