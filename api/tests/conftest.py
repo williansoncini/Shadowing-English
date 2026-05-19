@@ -127,4 +127,4 @@ async def create_text_document(client, db_session: AsyncSession):
 
         return document, segments
 
-    return _create_text_document
+    return _create_text_document 
