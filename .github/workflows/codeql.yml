@@ -13,6 +13,11 @@ on:
 jobs:
   analyze:
     name: Analyze
+    if: >-
+      ${{
+        (github.event.repository.private == false || vars.ENABLE_CODEQL == 'true') &&
+        (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false)
+      }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
